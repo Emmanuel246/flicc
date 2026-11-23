@@ -2,6 +2,27 @@
 
 All notable changes to the Flicc shared contract and lane contracts are documented here.
 
+## [0.2.0] - 2026-11-23
+
+### Added
+- **Backend Application (`apps/api`)**:
+  - Express.js REST application in standard Vanilla JavaScript (Node.js CommonJS).
+  - Routes for `/api/health`, `/api/orders`, `/api/tap`, `/api/cards`, `/api/merchants`, `/api/network/stats`, `/api/sim/attack`, `/api/demo/reset`, `/api/faucet`.
+  - Rate limiting (60/min for `/tap`, 10/min for `/sim/attack`) with admin-token bypass (`x-demo-admin`).
+  - Order nonce generator enforcing sequential monotonically increasing u64 nonces.
+  - Spec A6 Mock Chain Client passing all 12 test vectors from `pay-scenarios.json`.
+  - Devnet Real Chain Client using Anchor IDL and `@solana/web3.js` with fallback RPC handling.
+  - Spec A10 Feature Builder generating 8 normalized risk signals in fixed order.
+  - Risk Scoring engine with rule flag triggers (`card_testing`, `clone`, `drain`, `burst`, `velocity`) and English & Nigerian Pidgin translations.
+  - WebSocket `/feed` broadcasting `attempt.created`, `attempt.scored`, `attempt.settled`, and `card.funded` with money-in-transit metrics.
+  - Database layer for MongoDB Atlas with auto-indexes and resilient fallback for local tests.
+  - Cardholder funding service supporting linked wallets (prepare-and-submit with 90s expiry) and generated custodial wallets derived from `FUNDING_MASTER_SEED` via HMAC-SHA256.
+  - Attack test scripts in `scripts/attacks/` (`card-testing.js`, `clone.js`, `drain.js`, `burst.js`, `run-all.js`).
+  - Demo seed script in `scripts/demo/seed.js` and Solana devnet topup script in `scripts/demo/topup.js`.
+  - Latency testing benchmark script in `scripts/testing/latency.js` measuring p50, p95, mean, and error rates over 30 taps.
+  - Master 10-scenario automated test runner in `apps/api/tests/api.test.js` verifying all required on-chain and API edge cases.
+  - Complete REST and WebSocket documentation in `docs/API.md`.
+
 ## [0.1.0] - 2026-11-23
 
 ### Changed

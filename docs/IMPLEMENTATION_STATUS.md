@@ -19,3 +19,16 @@
 | **Shared** | Package schemas & reason codes | **IMPLEMENTED** | Zod schemas, Reason codes with English & Pidgin draft |
 | **Chain** | Devnet Deployment | **IN PROGRESS** | Ready for devnet keypair & deploy transaction |
 | **Chain** | Test Suite (Anchor/JS) | **VERIFIED** | Data-driven JS scenario runner for `pay-scenarios.json` passing 100% |
+| **Backend** | Backend Application Folder | **IMPLEMENTED** | Dedicated isolated backend workspace in `apps/api` |
+| **Backend** | Express REST App & Middleware | **IMPLEMENTED** | `apps/api/src/app.js`, CORS, Zod validation, error handler, rate limiters |
+| **Backend** | Mock Chain Client (Spec A6) | **VERIFIED** | Strict 8 checks, day rollover on step 2, code 7 idempotency, passes all test vectors |
+| **Backend** | Real Chain Client (Devnet Anchor) | **IMPLEMENTED** | Reused connection, cached blockhash, fallback RPC support, lazy IDL loading |
+| **Backend** | Feature Builder (8 Signals) | **IMPLEMENTED** | Fixed order A10 signals: `amount_vs_usual`, `amount_share_balance`, `tx_count_5m`, etc. |
+| **Backend** | Risk Scoring & Rule Flags | **IMPLEMENTED** | Weighted BPS scoring, rule floors, English & Nigerian Pidgin reasons with top signals |
+| **Backend** | WebSocket `/feed` Event Stream | **IMPLEMENTED** | `attempt.created`, `attempt.scored`, `attempt.settled`, `card.funded`, money-in-transit tracker |
+| **Backend** | Database Layer (Atlas + Fallback) | **IMPLEMENTED** | `cards`, `merchants`, `orders`, `attempts` with required unique & composite indexes |
+| **Backend** | Funding & Card Management | **IMPLEMENTED** | Both modes: linked wallet prepare-and-submit & generated custodial keypair via HMAC-SHA256 |
+| **Backend** | Attack Simulator & Scripts | **IMPLEMENTED** | `scripts/attacks/` (card testing, clone, drain, burst) with pass verification |
+| **Backend** | Latency Benchmark & Topup Scripts | **IMPLEMENTED** | `scripts/testing/latency.js` (30 taps, p50/p95/mean), `scripts/demo/topup.js` |
+| **Backend** | Master 10-Scenario Test Suite | **VERIFIED** | `apps/api/tests/api.test.js` passes all 10 master scenarios 100% |
+| **Backend** | API Documentation | **IMPLEMENTED** | Comprehensive REST & WS docs in `docs/API.md` |

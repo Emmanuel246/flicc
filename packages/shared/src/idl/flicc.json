@@ -51,10 +51,9 @@
     },
     {
       "name": "register_card",
-      "discriminator": [182, 187, 14, 96, 203, 11, 47, 116],
+      "discriminator": [250, 48, 142, 150, 245, 128, 104, 18],
       "accounts": [
         { "name": "issuer", "writable": true, "signer": true },
-        { "name": "config", "pda": { "seeds": [{ "kind": "const", "value": [99, 111, 110, 102, 105, 103] }] } },
         { "name": "card", "writable": true, "pda": { "seeds": [{ "kind": "const", "value": [99, 97, 114, 100] }, { "kind": "arg", "path": "serial" }] } },
         { "name": "system_program", "address": "11111111111111111111111111111111" }
       ],
@@ -70,12 +69,10 @@
       "accounts": [
         { "name": "owner", "signer": true },
         { "name": "fee_payer", "writable": true, "signer": true },
-        { "name": "config", "pda": { "seeds": [{ "kind": "const", "value": [99, 111, 110, 102, 105, 103] }] } },
         { "name": "card", "writable": true },
-        { "name": "owner_token_account", "writable": true },
         { "name": "vault", "writable": true, "pda": { "seeds": [{ "kind": "const", "value": [118, 97, 117, 108, 116] }] } },
-        { "name": "token_program", "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" },
-        { "name": "system_program", "address": "11111111111111111111111111111111" }
+        { "name": "owner_token_account", "writable": true },
+        { "name": "token_program", "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" }
       ],
       "args": [
         { "name": "amount", "type": "u64" }
@@ -83,7 +80,7 @@
     },
     {
       "name": "set_card_status",
-      "discriminator": [62, 198, 214, 193, 213, 159, 108, 210],
+      "discriminator": [87, 84, 137, 245, 139, 41, 14, 61],
       "accounts": [
         { "name": "owner", "signer": true },
         { "name": "card", "writable": true }
@@ -94,15 +91,14 @@
     },
     {
       "name": "pay",
-      "discriminator": [133, 44, 252, 18, 12, 128, 86, 174],
+      "discriminator": [202, 172, 85, 93, 182, 163, 174, 87],
       "accounts": [
         { "name": "issuer", "writable": true, "signer": true },
         { "name": "config", "pda": { "seeds": [{ "kind": "const", "value": [99, 111, 110, 102, 105, 103] }] } },
         { "name": "card", "writable": true },
-        { "name": "merchant", "writable": true },
-        { "name": "vault", "writable": true, "pda": { "seeds": [{ "kind": "const", "value": [118, 97, 117, 108, 116] }] } },
+        { "name": "merchant" },
         { "name": "merchant_token_account", "writable": true },
-        { "name": "mint" },
+        { "name": "vault_token_account", "writable": true, "pda": { "seeds": [{ "kind": "const", "value": [118, 97, 117, 108, 116] }] } },
         { "name": "token_program", "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA" }
       ],
       "args": [
@@ -116,7 +112,6 @@
       "discriminator": [183, 18, 70, 156, 148, 109, 161, 34],
       "accounts": [
         { "name": "owner", "signer": true },
-        { "name": "config", "pda": { "seeds": [{ "kind": "const", "value": [99, 111, 110, 102, 105, 103] }] } },
         { "name": "card", "writable": true },
         { "name": "vault", "writable": true, "pda": { "seeds": [{ "kind": "const", "value": [118, 97, 117, 108, 116] }] } },
         { "name": "owner_token_account", "writable": true },
@@ -156,5 +151,53 @@
     { "code": 6005, "name": "InvalidCardStatus", "msg": "Card status must be 0 (active) or 1 (locked)" },
     { "code": 6006, "name": "InsufficientBalance", "msg": "Insufficient card balance for this operation" },
     { "code": 6007, "name": "Unauthorized", "msg": "Unauthorized: signer is not the card owner" }
+  ],
+  "types": [
+    {
+      "name": "Config",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "issuer", "type": "pubkey" },
+          { "name": "mint", "type": "pubkey" },
+          { "name": "risk_threshold_bps", "type": "u16" },
+          { "name": "velocity_window_secs", "type": "i64" },
+          { "name": "bump", "type": "u8" },
+          { "name": "vault_bump", "type": "u8" }
+        ]
+      }
+    },
+    {
+      "name": "Merchant",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "id", "type": "string" },
+          { "name": "token_account", "type": "pubkey" },
+          { "name": "active", "type": "bool" },
+          { "name": "settled_total", "type": "u64" },
+          { "name": "bump", "type": "u8" }
+        ]
+      }
+    },
+    {
+      "name": "Card",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "serial", "type": { "array": ["u8", 7] } },
+          { "name": "owner", "type": "pubkey" },
+          { "name": "status", "type": "u8" },
+          { "name": "balance", "type": "u64" },
+          { "name": "daily_limit", "type": "u64" },
+          { "name": "spent_today", "type": "u64" },
+          { "name": "day_index", "type": "i64" },
+          { "name": "last_merchant", "type": "pubkey" },
+          { "name": "last_ts", "type": "i64" },
+          { "name": "last_order_id", "type": "u64" },
+          { "name": "bump", "type": "u8" }
+        ]
+      }
+    }
   ]
 }

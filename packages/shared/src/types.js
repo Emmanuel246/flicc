@@ -55,11 +55,103 @@ const TapResponseSchema = z.object({
   tapSource: z.enum(["nfc", "simulated"])
 });
 
+const OrderRequestSchema = z.object({
+  merchantId: MerchantIdSchema,
+  amount: AmountSchema,
+  items: z.array(z.any()).optional()
+});
+
+const RegisterCardRequestSchema = z.object({
+  serial: SerialSchema,
+  owner: z.string().optional(),
+  dailyLimit: AmountSchema
+});
+
+const DepositRequestSchema = z.object({
+  amount: AmountSchema
+});
+
+const CardStatusRequestSchema = z.object({
+  locked: z.boolean()
+});
+
+const SimAttackRequestSchema = z.object({
+  type: z.enum(["card_testing", "clone", "drain", "burst"]),
+  serial: SerialSchema.optional()
+});
+
+const FaucetRequestSchema = z.object({
+  address: z.string(),
+  amount: AmountSchema.optional()
+});
+
+const SubmitTxRequestSchema = z.object({
+  txId: z.string(),
+  signedTx: z.string()
+});
+
+// Event Schemas (A8)
+const AttemptCreatedPayloadSchema = z.object({
+  merchantId: z.string(),
+  amount: AmountSchema,
+  serial: SerialSchema,
+  orderId: z.string()
+});
+
+const AttemptScoredPayloadSchema = z.object({
+  scoreBps: RiskScoreSchema,
+  signals: z.array(
+    z.object({
+      name: z.string(),
+      contributionBps: z.number().int(),
+      detail: z.string()
+    })
+  ),
+  ruleFlags: z.array(z.string())
+});
+
+const AttemptSettledPayloadSchema = z.object({
+  decision: z.number().int().min(0).max(1),
+  reasonCode: z.number().int().min(0).max(7),
+  signature: z.string().nullable(),
+  confirmMs: z.number(),
+  messages: z.object({
+    en: z.string(),
+    pidgin: z.string()
+  })
+});
+
+const CardFundedPayloadSchema = z.object({
+  serial: SerialSchema,
+  amount: AmountSchema,
+  signature: z.string().nullable(),
+  fundingMode: z.enum(["linked", "generated"])
+});
+
+const EventEnvelopeSchema = z.object({
+  type: z.enum(["attempt.created", "attempt.scored", "attempt.settled", "card.funded"]),
+  attemptId: z.string().optional(),
+  ts: z.string(),
+  payload: z.record(z.any())
+});
+
 module.exports = {
   SerialSchema,
   MerchantIdSchema,
   RiskScoreSchema,
   AmountSchema,
   TapRequestSchema,
-  TapResponseSchema
+  TapResponseSchema,
+  OrderRequestSchema,
+  RegisterCardRequestSchema,
+  DepositRequestSchema,
+  CardStatusRequestSchema,
+  SimAttackRequestSchema,
+  FaucetRequestSchema,
+  SubmitTxRequestSchema,
+  AttemptCreatedPayloadSchema,
+  AttemptScoredPayloadSchema,
+  AttemptSettledPayloadSchema,
+  CardFundedPayloadSchema,
+  EventEnvelopeSchema
 };
