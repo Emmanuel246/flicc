@@ -1,0 +1,11 @@
+{
+  "name": "@flicc/shared",
+  "version": "0.1.0",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node -e \"require('./src/index.js'); console.log('@flicc/shared loaded successfully')\""
+  },
+  "dependencies": {
+    "zod": "^3.23.8"
+  }
+}

@@ -1,0 +1,602 @@
+[
+  {
+    "name": "approval_normal",
+    "description": "Standard successful payment within limits and risk threshold",
+    "state": {
+      "card": {
+        "status": 0,
+        "balance": 50000000,
+        "dailyLimit": 100000000,
+        "spentToday": 10000000,
+        "dayIndex": 20000,
+        "lastMerchant": "11111111111111111111111111111111",
+        "lastTs": 1728000000,
+        "lastOrderId": 10
+      },
+      "merchant": {
+        "id": "coffee-shop",
+        "active": true,
+        "settledTotal": 50000000
+      },
+      "config": {
+        "riskThresholdBps": 8000,
+        "velocityWindowSecs": 60
+      }
+    },
+    "input": {
+      "orderId": 11,
+      "amount": 5000000,
+      "riskScoreBps": 1500
+    },
+    "clockTs": 1728000100,
+    "expected": {
+      "decision": 1,
+      "reasonCode": 0,
+      "newState": {
+        "card": {
+          "status": 0,
+          "balance": 45000000,
+          "dailyLimit": 100000000,
+          "spentToday": 15000000,
+          "dayIndex": 20000,
+          "lastMerchant": "coffee-shop",
+          "lastTs": 1728000100,
+          "lastOrderId": 11
+        },
+        "merchant": {
+          "settledTotal": 55000000
+        }
+      }
+    }
+  },
+  {
+    "name": "decline_code_7_replayed_order_duplicate",
+    "description": "Check 2: order_id equal to last_order_id -> code 7 (no state written, no rollover)",
+    "state": {
+      "card": {
+        "status": 0,
+        "balance": 50000000,
+        "dailyLimit": 100000000,
+        "spentToday": 10000000,
+        "dayIndex": 20000,
+        "lastMerchant": "11111111111111111111111111111111",
+        "lastTs": 1728000000,
+        "lastOrderId": 10
+      },
+      "merchant": {
+        "id": "coffee-shop",
+        "active": true,
+        "settledTotal": 50000000
+      },
+      "config": {
+        "riskThresholdBps": 8000,
+        "velocityWindowSecs": 60
+      }
+    },
+    "input": {
+      "orderId": 10,
+      "amount": 5000000,
+      "riskScoreBps": 1000
+    },
+    "clockTs": 1728086500,
+    "expected": {
+      "decision": 0,
+      "reasonCode": 7,
+      "newState": {
+        "card": {
+          "status": 0,
+          "balance": 50000000,
+          "dailyLimit": 100000000,
+          "spentToday": 10000000,
+          "dayIndex": 20000,
+          "lastMerchant": "11111111111111111111111111111111",
+          "lastTs": 1728000000,
+          "lastOrderId": 10
+        },
+        "merchant": {
+          "settledTotal": 50000000
+        }
+      }
+    }
+  },
+  {
+    "name": "decline_code_7_replayed_order_stale",
+    "description": "Check 2: order_id lower than last_order_id -> code 7 (no state written)",
+    "state": {
+      "card": {
+        "status": 0,
+        "balance": 50000000,
+        "dailyLimit": 100000000,
+        "spentToday": 10000000,
+        "dayIndex": 20000,
+        "lastMerchant": "11111111111111111111111111111111",
+        "lastTs": 1728000000,
+        "lastOrderId": 15
+      },
+      "merchant": {
+        "id": "coffee-shop",
+        "active": true,
+        "settledTotal": 50000000
+      },
+      "config": {
+        "riskThresholdBps": 8000,
+        "velocityWindowSecs": 60
+      }
+    },
+    "input": {
+      "orderId": 12,
+      "amount": 5000000,
+      "riskScoreBps": 1000
+    },
+    "clockTs": 1728000100,
+    "expected": {
+      "decision": 0,
+      "reasonCode": 7,
+      "newState": {
+        "card": {
+          "status": 0,
+          "balance": 50000000,
+          "dailyLimit": 100000000,
+          "spentToday": 10000000,
+          "dayIndex": 20000,
+          "lastMerchant": "11111111111111111111111111111111",
+          "lastTs": 1728000000,
+          "lastOrderId": 15
+        },
+        "merchant": {
+          "settledTotal": 50000000
+        }
+      }
+    }
+  },
+  {
+    "name": "decline_code_1_card_locked",
+    "description": "Check 3: Card status locked (1) -> code 1 (updates lastOrderId)",
+    "state": {
+      "card": {
+        "status": 1,
+        "balance": 50000000,
+        "dailyLimit": 100000000,
+        "spentToday": 10000000,
+        "dayIndex": 20000,
+        "lastMerchant": "11111111111111111111111111111111",
+        "lastTs": 1728000000,
+        "lastOrderId": 10
+      },
+      "merchant": {
+        "id": "coffee-shop",
+        "active": true,
+        "settledTotal": 50000000
+      },
+      "config": {
+        "riskThresholdBps": 8000,
+        "velocityWindowSecs": 60
+      }
+    },
+    "input": {
+      "orderId": 11,
+      "amount": 5000000,
+      "riskScoreBps": 1000
+    },
+    "clockTs": 1728000100,
+    "expected": {
+      "decision": 0,
+      "reasonCode": 1,
+      "newState": {
+        "card": {
+          "status": 1,
+          "balance": 50000000,
+          "dailyLimit": 100000000,
+          "spentToday": 10000000,
+          "dayIndex": 20000,
+          "lastMerchant": "11111111111111111111111111111111",
+          "lastTs": 1728000000,
+          "lastOrderId": 11
+        },
+        "merchant": {
+          "settledTotal": 50000000
+        }
+      }
+    }
+  },
+  {
+    "name": "decline_code_6_merchant_inactive",
+    "description": "Check 4: Merchant is inactive -> code 6",
+    "state": {
+      "card": {
+        "status": 0,
+        "balance": 50000000,
+        "dailyLimit": 100000000,
+        "spentToday": 10000000,
+        "dayIndex": 20000,
+        "lastMerchant": "11111111111111111111111111111111",
+        "lastTs": 1728000000,
+        "lastOrderId": 10
+      },
+      "merchant": {
+        "id": "closed-bakery",
+        "active": false,
+        "settledTotal": 20000000
+      },
+      "config": {
+        "riskThresholdBps": 8000,
+        "velocityWindowSecs": 60
+      }
+    },
+    "input": {
+      "orderId": 11,
+      "amount": 5000000,
+      "riskScoreBps": 1000
+    },
+    "clockTs": 1728000100,
+    "expected": {
+      "decision": 0,
+      "reasonCode": 6,
+      "newState": {
+        "card": {
+          "status": 0,
+          "balance": 50000000,
+          "dailyLimit": 100000000,
+          "spentToday": 10000000,
+          "dayIndex": 20000,
+          "lastMerchant": "11111111111111111111111111111111",
+          "lastTs": 1728000000,
+          "lastOrderId": 11
+        },
+        "merchant": {
+          "settledTotal": 20000000
+        }
+      }
+    }
+  },
+  {
+    "name": "decline_code_2_insufficient_balance",
+    "description": "Check 5: Card balance < requested amount -> code 2",
+    "state": {
+      "card": {
+        "status": 0,
+        "balance": 3000000,
+        "dailyLimit": 100000000,
+        "spentToday": 10000000,
+        "dayIndex": 20000,
+        "lastMerchant": "11111111111111111111111111111111",
+        "lastTs": 1728000000,
+        "lastOrderId": 10
+      },
+      "merchant": {
+        "id": "coffee-shop",
+        "active": true,
+        "settledTotal": 50000000
+      },
+      "config": {
+        "riskThresholdBps": 8000,
+        "velocityWindowSecs": 60
+      }
+    },
+    "input": {
+      "orderId": 11,
+      "amount": 5000000,
+      "riskScoreBps": 1000
+    },
+    "clockTs": 1728000100,
+    "expected": {
+      "decision": 0,
+      "reasonCode": 2,
+      "newState": {
+        "card": {
+          "status": 0,
+          "balance": 3000000,
+          "dailyLimit": 100000000,
+          "spentToday": 10000000,
+          "dayIndex": 20000,
+          "lastMerchant": "11111111111111111111111111111111",
+          "lastTs": 1728000000,
+          "lastOrderId": 11
+        },
+        "merchant": {
+          "settledTotal": 50000000
+        }
+      }
+    }
+  },
+  {
+    "name": "decline_code_3_daily_limit_exceeded",
+    "description": "Check 6: spentToday + amount > dailyLimit -> code 3",
+    "state": {
+      "card": {
+        "status": 0,
+        "balance": 50000000,
+        "dailyLimit": 20000000,
+        "spentToday": 18000000,
+        "dayIndex": 20000,
+        "lastMerchant": "11111111111111111111111111111111",
+        "lastTs": 1728000000,
+        "lastOrderId": 10
+      },
+      "merchant": {
+        "id": "coffee-shop",
+        "active": true,
+        "settledTotal": 50000000
+      },
+      "config": {
+        "riskThresholdBps": 8000,
+        "velocityWindowSecs": 60
+      }
+    },
+    "input": {
+      "orderId": 11,
+      "amount": 5000000,
+      "riskScoreBps": 1000
+    },
+    "clockTs": 1728000100,
+    "expected": {
+      "decision": 0,
+      "reasonCode": 3,
+      "newState": {
+        "card": {
+          "status": 0,
+          "balance": 50000000,
+          "dailyLimit": 20000000,
+          "spentToday": 18000000,
+          "dayIndex": 20000,
+          "lastMerchant": "11111111111111111111111111111111",
+          "lastTs": 1728000000,
+          "lastOrderId": 11
+        },
+        "merchant": {
+          "settledTotal": 50000000
+        }
+      }
+    }
+  },
+  {
+    "name": "decline_code_5_velocity_two_merchants",
+    "description": "Check 7: Different merchant within velocity window (< 60s) -> code 5",
+    "state": {
+      "card": {
+        "status": 0,
+        "balance": 50000000,
+        "dailyLimit": 100000000,
+        "spentToday": 10000000,
+        "dayIndex": 20000,
+        "lastMerchant": "merchant-A",
+        "lastTs": 1728000050,
+        "lastOrderId": 10
+      },
+      "merchant": {
+        "id": "merchant-B",
+        "active": true,
+        "settledTotal": 10000000
+      },
+      "config": {
+        "riskThresholdBps": 8000,
+        "velocityWindowSecs": 60
+      }
+    },
+    "input": {
+      "orderId": 11,
+      "amount": 5000000,
+      "riskScoreBps": 1000
+    },
+    "clockTs": 1728000090,
+    "expected": {
+      "decision": 0,
+      "reasonCode": 5,
+      "newState": {
+        "card": {
+          "status": 0,
+          "balance": 50000000,
+          "dailyLimit": 100000000,
+          "spentToday": 10000000,
+          "dayIndex": 20000,
+          "lastMerchant": "merchant-A",
+          "lastTs": 1728000050,
+          "lastOrderId": 11
+        },
+        "merchant": {
+          "settledTotal": 10000000
+        }
+      }
+    }
+  },
+  {
+    "name": "velocity_boundary_at_window_allows_payment",
+    "description": "Boundary check: exactly at velocity window (ts - lastTs == 60) is NOT velocity violation",
+    "state": {
+      "card": {
+        "status": 0,
+        "balance": 50000000,
+        "dailyLimit": 100000000,
+        "spentToday": 10000000,
+        "dayIndex": 20000,
+        "lastMerchant": "merchant-A",
+        "lastTs": 1728000000,
+        "lastOrderId": 10
+      },
+      "merchant": {
+        "id": "merchant-B",
+        "active": true,
+        "settledTotal": 10000000
+      },
+      "config": {
+        "riskThresholdBps": 8000,
+        "velocityWindowSecs": 60
+      }
+    },
+    "input": {
+      "orderId": 11,
+      "amount": 5000000,
+      "riskScoreBps": 1000
+    },
+    "clockTs": 1728000060,
+    "expected": {
+      "decision": 1,
+      "reasonCode": 0,
+      "newState": {
+        "card": {
+          "status": 0,
+          "balance": 45000000,
+          "dailyLimit": 100000000,
+          "spentToday": 15000000,
+          "dayIndex": 20000,
+          "lastMerchant": "merchant-B",
+          "lastTs": 1728000060,
+          "lastOrderId": 11
+        },
+        "merchant": {
+          "settledTotal": 15000000
+        }
+      }
+    }
+  },
+  {
+    "name": "same_merchant_repeat_within_window_allowed",
+    "description": "Same merchant repeats within velocity window (< 60s) are NOT velocity violations",
+    "state": {
+      "card": {
+        "status": 0,
+        "balance": 50000000,
+        "dailyLimit": 100000000,
+        "spentToday": 10000000,
+        "dayIndex": 20000,
+        "lastMerchant": "coffee-shop",
+        "lastTs": 1728000050,
+        "lastOrderId": 10
+      },
+      "merchant": {
+        "id": "coffee-shop",
+        "active": true,
+        "settledTotal": 50000000
+      },
+      "config": {
+        "riskThresholdBps": 8000,
+        "velocityWindowSecs": 60
+      }
+    },
+    "input": {
+      "orderId": 11,
+      "amount": 5000000,
+      "riskScoreBps": 1000
+    },
+    "clockTs": 1728000070,
+    "expected": {
+      "decision": 1,
+      "reasonCode": 0,
+      "newState": {
+        "card": {
+          "status": 0,
+          "balance": 45000000,
+          "dailyLimit": 100000000,
+          "spentToday": 15000000,
+          "dayIndex": 20000,
+          "lastMerchant": "coffee-shop",
+          "lastTs": 1728000070,
+          "lastOrderId": 11
+        },
+        "merchant": {
+          "settledTotal": 55000000
+        }
+      }
+    }
+  },
+  {
+    "name": "decline_code_4_risk_threshold",
+    "description": "Check 8: riskScoreBps >= riskThresholdBps (8000) -> code 4",
+    "state": {
+      "card": {
+        "status": 0,
+        "balance": 50000000,
+        "dailyLimit": 100000000,
+        "spentToday": 10000000,
+        "dayIndex": 20000,
+        "lastMerchant": "11111111111111111111111111111111",
+        "lastTs": 1728000000,
+        "lastOrderId": 10
+      },
+      "merchant": {
+        "id": "coffee-shop",
+        "active": true,
+        "settledTotal": 50000000
+      },
+      "config": {
+        "riskThresholdBps": 8000,
+        "velocityWindowSecs": 60
+      }
+    },
+    "input": {
+      "orderId": 11,
+      "amount": 5000000,
+      "riskScoreBps": 8000
+    },
+    "clockTs": 1728000100,
+    "expected": {
+      "decision": 0,
+      "reasonCode": 4,
+      "newState": {
+        "card": {
+          "status": 0,
+          "balance": 50000000,
+          "dailyLimit": 100000000,
+          "spentToday": 10000000,
+          "dayIndex": 20000,
+          "lastMerchant": "11111111111111111111111111111111",
+          "lastTs": 1728000000,
+          "lastOrderId": 11
+        },
+        "merchant": {
+          "settledTotal": 50000000
+        }
+      }
+    }
+  },
+  {
+    "name": "day_rollover_on_decline",
+    "description": "Day rollover occurs right after order ID check, even if later check declines (e.g. balance)",
+    "state": {
+      "card": {
+        "status": 0,
+        "balance": 1000000,
+        "dailyLimit": 100000000,
+        "spentToday": 85000000,
+        "dayIndex": 20000,
+        "lastMerchant": "11111111111111111111111111111111",
+        "lastTs": 1728000000,
+        "lastOrderId": 10
+      },
+      "merchant": {
+        "id": "coffee-shop",
+        "active": true,
+        "settledTotal": 50000000
+      },
+      "config": {
+        "riskThresholdBps": 8000,
+        "velocityWindowSecs": 60
+      }
+    },
+    "input": {
+      "orderId": 11,
+      "amount": 5000000,
+      "riskScoreBps": 1000
+    },
+    "clockTs": 1728086400,
+    "expected": {
+      "decision": 0,
+      "reasonCode": 2,
+      "newState": {
+        "card": {
+          "status": 0,
+          "balance": 1000000,
+          "dailyLimit": 100000000,
+          "spentToday": 0,
+          "dayIndex": 20001,
+          "lastMerchant": "11111111111111111111111111111111",
+          "lastTs": 1728000000,
+          "lastOrderId": 11
+        },
+        "merchant": {
+          "settledTotal": 50000000
+        }
+      }
+    }
+  }
+]
