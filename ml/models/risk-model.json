@@ -1,0 +1,61 @@
+{
+  "modelType": "logistic_regression",
+  "version": "1.0.0",
+  "featureOrder": [
+    "amount_vs_usual",
+    "amount_share_balance",
+    "amount_share_limit",
+    "tx_count_5m",
+    "tx_count_1h",
+    "distinct_merchants_10m",
+    "secs_since_last",
+    "first_time_merchant_category"
+  ],
+  "mean": [
+    0.035741,
+    0.176746,
+    0.026181,
+    0.014286,
+    0.008097,
+    0.000794,
+    0.036329,
+    0.028571
+  ],
+  "scale": [
+    0.047062,
+    0.184683,
+    0.009369,
+    0.08039,
+    0.030135,
+    0.016244,
+    0.174701,
+    0.148461
+  ],
+  "coefficients": [
+    -0.042772,
+    -0.050729,
+    -0.154955,
+    0.3839,
+    0.328696,
+    -0.005077,
+    0.272359,
+    -0.016777
+  ],
+  "intercept": -4.956328,
+  "scoreMapping": {
+    "minBps": 0,
+    "maxBps": 10000,
+    "thresholdBps": 8000
+  },
+  "metrics": {
+    "precision": 1.0,
+    "recall": 0.1385,
+    "f1": 0.2432,
+    "prAuc": 0.5545,
+    "totalHoldout": 210,
+    "truePositives": 18,
+    "falsePositives": 0,
+    "falseNegatives": 112
+  },
+  "dataNotes": "Trained on synthetic time-ordered dataset per Part E. Metrics are optimistic as test attacks share generative distribution."
+}

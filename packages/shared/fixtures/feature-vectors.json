@@ -1,0 +1,133 @@
+[
+  {
+    "name": "first_transaction_normal",
+    "description": "First transaction on a new card with moderate amount",
+    "input": {
+      "card": { "balance": 100000000, "dailyLimit": 200000000 },
+      "merchant": { "id": "coffee-shop" },
+      "amount": 5000000,
+      "history": [],
+      "clockTs": 1728000000
+    },
+    "expectedSignals": [
+      { "name": "amount_vs_usual", "value": 0.2 },
+      { "name": "amount_share_balance", "value": 0.05 },
+      { "name": "amount_share_limit", "value": 0.025 },
+      { "name": "tx_count_5m", "value": 0.0 },
+      { "name": "tx_count_1h", "value": 0.0 },
+      { "name": "distinct_merchants_10m", "value": 0.0 },
+      { "name": "secs_since_last", "value": 1.0 },
+      { "name": "first_time_merchant_category", "value": 0.8 }
+    ]
+  },
+  {
+    "name": "repeat_merchant_after_rest",
+    "description": "Card returns to same merchant after 2 hours with similar amount",
+    "input": {
+      "card": { "balance": 95000000, "dailyLimit": 200000000 },
+      "merchant": { "id": "coffee-shop" },
+      "amount": 5000000,
+      "history": [
+        {
+          "merchantId": "coffee-shop",
+          "amount": 5000000,
+          "decision": 1,
+          "clockTs": 1727992800
+        }
+      ],
+      "clockTs": 1728000000
+    },
+    "expectedSignals": [
+      { "name": "amount_vs_usual", "value": 0.0 },
+      { "name": "amount_share_balance", "value": 0.0526 },
+      { "name": "amount_share_limit", "value": 0.025 },
+      { "name": "tx_count_5m", "value": 0.0 },
+      { "name": "tx_count_1h", "value": 0.0 },
+      { "name": "distinct_merchants_10m", "value": 0.0 },
+      { "name": "secs_since_last", "value": 0.0 },
+      { "name": "first_time_merchant_category", "value": 0.0 }
+    ]
+  },
+  {
+    "name": "rapid_burst_second_merchant",
+    "description": "Rapid tap 15 seconds later at a different merchant",
+    "input": {
+      "card": { "balance": 90000000, "dailyLimit": 200000000 },
+      "merchant": { "id": "kiosk-lagos" },
+      "amount": 10000000,
+      "history": [
+        {
+          "merchantId": "coffee-shop",
+          "amount": 5000000,
+          "decision": 1,
+          "clockTs": 1727999985
+        }
+      ],
+      "clockTs": 1728000000
+    },
+    "expectedSignals": [
+      { "name": "amount_vs_usual", "value": 0.3333 },
+      { "name": "amount_share_balance", "value": 0.1111 },
+      { "name": "amount_share_limit", "value": 0.05 },
+      { "name": "tx_count_5m", "value": 0.2 },
+      { "name": "tx_count_1h", "value": 0.0667 },
+      { "name": "distinct_merchants_10m", "value": 0.3333 },
+      { "name": "secs_since_last", "value": 0.75 },
+      { "name": "first_time_merchant_category", "value": 0.8 }
+    ]
+  },
+  {
+    "name": "drain_near_full_balance",
+    "description": "Large transaction consuming 90% of remaining balance",
+    "input": {
+      "card": { "balance": 20000000, "dailyLimit": 100000000 },
+      "merchant": { "id": "luxury-retail" },
+      "amount": 18000000,
+      "history": [
+        {
+          "merchantId": "coffee-shop",
+          "amount": 2000000,
+          "decision": 1,
+          "clockTs": 1727999700
+        }
+      ],
+      "clockTs": 1728000000
+    },
+    "expectedSignals": [
+      { "name": "amount_vs_usual", "value": 1.0 },
+      { "name": "amount_share_balance", "value": 0.9 },
+      { "name": "amount_share_limit", "value": 0.18 },
+      { "name": "tx_count_5m", "value": 0.2 },
+      { "name": "tx_count_1h", "value": 0.0667 },
+      { "name": "distinct_merchants_10m", "value": 0.3333 },
+      { "name": "secs_since_last", "value": 0.0 },
+      { "name": "first_time_merchant_category", "value": 0.8 }
+    ]
+  },
+  {
+    "name": "high_frequency_card_testing",
+    "description": "Fifth tap within 45 seconds at same merchant",
+    "input": {
+      "card": { "balance": 50000000, "dailyLimit": 100000000 },
+      "merchant": { "id": "coffee-shop" },
+      "amount": 100000,
+      "history": [
+        { "merchantId": "coffee-shop", "amount": 100000, "decision": 1, "clockTs": 1727999955 },
+        { "merchantId": "coffee-shop", "amount": 100000, "decision": 1, "clockTs": 1727999965 },
+        { "merchantId": "coffee-shop", "amount": 100000, "decision": 1, "clockTs": 1727999975 },
+        { "merchantId": "coffee-shop", "amount": 100000, "decision": 1, "clockTs": 1727999988 }
+      ],
+      "clockTs": 1728000000
+    },
+    "expectedSignals": [
+      { "name": "amount_vs_usual", "value": 0.0 },
+      { "name": "amount_share_balance", "value": 0.002 },
+      { "name": "amount_share_limit", "value": 0.001 },
+      { "name": "tx_count_5m", "value": 0.8 },
+      { "name": "tx_count_1h", "value": 0.2667 },
+      { "name": "distinct_merchants_10m", "value": 0.0 },
+      { "name": "secs_since_last", "value": 0.8 },
+      { "name": "first_time_merchant_category", "value": 0.0 }
+    ]
+  }
+]

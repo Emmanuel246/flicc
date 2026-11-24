@@ -1,0 +1,20 @@
+{
+  "name": "@flicc/fraud-checker",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node tests/index.test.js",
+    "test:parity": "node tests/parity.test.js",
+    "test:rules": "node tests/rules.test.js",
+    "generate": "python scripts/generate_data.py",
+    "train": "python scripts/train_model.py"
+  },
+  "dependencies": {
+    "@flicc/shared": "0.1.0"
+  },
+  "devDependencies": {
+    "chai": "^4.3.0",
+    "mocha": "^10.0.0"
+  }
+}

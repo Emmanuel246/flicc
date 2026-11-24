@@ -2,9 +2,9 @@
 
 | Lane | Component / Instruction | Status | Evidence / Notes |
 |---|---|---|---|
-| **Chain** | Scaffolding & Toolchain | **IMPLEMENTED** | Monorepo layout, Cargo workspaces, Anchor.toml |
-| **Chain** | Program State & Accounts | **IMPLEMENTED** | Config, Merchant, Card PDAs in `programs/flicc/src/state.rs` |
-| **Chain** | Errors & Events | **IMPLEMENTED** | FliccError enum, PayEvent in `programs/flicc/src/` |
+| **Chain** | Scaffolding & Toolchain | **IMPLEMENTED** | Monorepo layout, Anchor workspace in `apps/chain` |
+| **Chain** | Program State & Accounts | **IMPLEMENTED** | Config, Merchant, Card PDAs in `apps/chain/programs/flicc/src/state.rs` |
+| **Chain** | Errors & Events | **IMPLEMENTED** | FliccError enum, PayEvent in `apps/chain/programs/flicc/src/` |
 | **Chain** | `init_config` instruction | **IMPLEMENTED** | Config PDA + shared Vault token account creation |
 | **Chain** | `register_merchant` instruction | **IMPLEMENTED** | Merchant PDA with slug validation & token account linking |
 | **Chain** | `set_merchant_active` instruction | **IMPLEMENTED** | Toggle merchant active flag (needed for Code 6 testing) |
@@ -17,6 +17,12 @@
 | **Chain** | Published IDL | **IMPLEMENTED** | `packages/shared/src/idl/flicc.json` |
 | **Chain** | Deployment Config | **IMPLEMENTED** | `packages/shared/src/deployment/devnet.json` |
 | **Shared** | Package schemas & reason codes | **IMPLEMENTED** | Zod schemas, Reason codes with English & Pidgin draft |
+| **ML / Fraud** | Feature Spec & Builder | **VERIFIED** | 8 signals with Python & JS parity verified against fixtures |
+| **ML / Fraud** | Rule Engine | **VERIFIED** | card_testing, clone, drain, burst rules & 8200 bps floor |
+| **ML / Fraud** | ML Model Evaluator | **VERIFIED** | Exported JSON model evaluation with < 1ms Node runtime |
+| **ML / Fraud** | Synthetic Dataset & Seed History | **VERIFIED** | 1050 time-ordered samples + 40 demo seed rows |
+| **ML / Fraud** | Model Training & Metrics | **VERIFIED** | Logistic Regression (1.0 Precision, 0.5545 PR-AUC on holdout) |
+| **ML / Fraud** | Backend Integration | **VERIFIED** | Full integration with `apps/api` scoring and tap routes |
 | **Chain** | Devnet Deployment | **IN PROGRESS** | Ready for devnet keypair & deploy transaction |
 | **Chain** | Test Suite (Anchor/JS) | **VERIFIED** | Data-driven JS scenario runner for `pay-scenarios.json` passing 100% |
 | **Backend** | Backend Application Folder | **IMPLEMENTED** | Dedicated isolated backend workspace in `apps/api` |

@@ -1,0 +1,25 @@
+// {
+//   "name": "flicc",
+//   "version": "0.1.0",
+//   "private": true,
+//   "scripts": {
+//     "test": "node apps/chain/tests/pay-scenarios.spec.js",
+//     "test:chain": "node apps/chain/tests/pay-scenarios.spec.js",
+//     "test:api": "node apps/api/tests/api.test.js"
+//   },
+//   "devDependencies": {
+//     "chai": "^4.3.0",
+//     "mocha": "^10.0.0"
+//   },
+//   "dependencies": {
+//     "@coral-xyz/anchor": "^0.32.1",
+//     "@solana/spl-token": "^0.4.15",
+//     "@solana/web3.js": "^1.99.0",
+//     "cors": "^2.8.6",
+//     "dotenv": "^18.0.10",
+//     "express": "^5.3.0",
+//     "mongodb": "^7.9.1",
+//     "ws": "^8.23.0",
+//     "zod": "^4.6.7"
+//   }
+// }

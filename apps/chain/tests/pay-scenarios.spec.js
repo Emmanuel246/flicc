@@ -147,7 +147,7 @@ const describeRunner = typeof describe !== "undefined" ? describe : (name, fn) =
 const itRunner = typeof it !== "undefined" ? it : (name, fn) => { fn(); console.log(`  ✓ ${name}`); };
 
 describeRunner("Data-driven Scenario Verification against Spec A6 (JS)", () => {
-  const fixturePath = path.resolve(__dirname, "../packages/shared/fixtures/pay-scenarios.json");
+  const fixturePath = path.resolve(__dirname, "../../../packages/shared/fixtures/pay-scenarios.json");
   const scenarios = JSON.parse(fs.readFileSync(fixturePath, "utf-8"));
 
   itRunner("contains all 8 reason codes (0 through 7)", () => {

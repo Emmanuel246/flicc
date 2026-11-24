@@ -2,7 +2,7 @@ const anchor = require("@coral-xyz/anchor");
 const { PublicKey, Keypair, SystemProgram } = require("@solana/web3.js");
 const { TOKEN_PROGRAM_ID } = require("@solana/spl-token");
 const { expect } = require("chai");
-const scenarios = require("../packages/shared/fixtures/pay-scenarios.json");
+const scenarios = require("../../../packages/shared/fixtures/pay-scenarios.json");
 
 describe("flicc program (JS)", () => {
   const provider = anchor.AnchorProvider.env();

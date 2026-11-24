@@ -25,7 +25,14 @@ All notable changes to the Flicc shared contract and lane contracts are document
 
 ## [0.1.0] - 2026-11-23
 
-### Changed
+### Added
+- Implemented Fraud Checker module in `apps/fraud-checker` with feature builder, deterministic rule engine, and pure-JS ML model evaluator.
+- Added 8-signal feature spec and test fixtures in `packages/shared/fixtures/feature-vectors.json` matching both Python and JavaScript implementations within 1e-4 tolerance.
+- Added synthetic data generator producing 1,050 time-ordered transactions covering normal behavior, `card_testing`, `clone`, `drain`, and `burst` attack scenarios.
+- Generated `demo_history.json` seed records for demo initialization.
+- Trained regularized Logistic Regression classifier and exported parameters to `models/risk-model.json` for sub-millisecond evaluation in Node.js.
+- Integrated Fraud Checker with Backend (`apps/api/src/services/scoring.js`) while strictly maintaining Spec A10 invariant: `Math.max(ruleScore, modelScore)`.
+- Reorganized chain workspace into `apps/chain/` containing `programs/`, `tests/`, `migrations/`, `Anchor.toml`, `Cargo.toml`, and `@flicc/chain` package manifest.
 - Converted all client, migration, test, and shared package modules from TypeScript to standard JavaScript (CommonJS).
 - Updated `Anchor.toml` test runner from `ts-mocha` to standard `mocha`.
 - Removed TypeScript build steps from `@flicc/shared` in favor of direct JS runtime usage.
