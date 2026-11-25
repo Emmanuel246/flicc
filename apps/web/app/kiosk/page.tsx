@@ -317,13 +317,10 @@ function MenuOrder({
                 onClick={() => setQty(m, q + 1)}
                 aria-label={`Add ${m.name}, ${formatAmount(m.price)} fUSDC${q ? `, ${q} in cart` : ""}`}
                 className={cx(
-                  "relative flex h-full min-h-[92px] w-full flex-col items-start justify-between rounded-2xl bg-raised p-3 text-left transition-[box-shadow,translate] active:translate-y-px",
+                  "relative flex h-full min-h-[76px] w-full flex-col items-start justify-end rounded-2xl bg-raised p-3 text-left transition-[box-shadow,translate] active:translate-y-px",
                   q ? "shadow-[0_0_0_2px_var(--color-ink)]" : "ring-soft hover:shadow-[0_0_0_2px_rgb(0_0_0/0.12)]",
                 )}
               >
-                <span className="text-2xl" aria-hidden>
-                  {m.emoji}
-                </span>
                 <span>
                   <span className="block text-sm leading-tight font-semibold">{m.name}</span>
                   <span className="tabular text-xs text-muted">{formatAmount(m.price)}</span>
@@ -657,7 +654,11 @@ function Processing({
         {stages.map((s) => (
           <li key={s.label} className="flex items-center gap-2">
             <span className={cx("grid size-5 place-items-center rounded-full text-[10px]", s.done ? "bg-approve text-bg" : "bg-raised text-faint")}>
-              {s.done ? "✓" : ""}
+              {s.done && (
+                <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M3.5 8.5l3 3 6-7" />
+                </svg>
+              )}
             </span>
             <span className={s.done ? "text-ink" : "text-muted"}>{s.label}</span>
           </li>
@@ -711,7 +712,9 @@ function Receipt({
           )}
           aria-hidden
         >
-          {approved ? "✓" : "✕"}
+          <svg viewBox="0 0 24 24" className="size-10" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+            {approved ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />}
+          </svg>
         </div>
         <h2 className={cx("mt-3 text-2xl font-semibold", approved ? "text-approve" : "text-decline")}>
           {approved ? "Approved" : "Declined"}

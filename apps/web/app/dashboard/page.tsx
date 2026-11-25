@@ -428,7 +428,7 @@ function AttackSimulator({ onDone, onRunning }: { onDone: () => void; onRunning:
               30% cap {summary.spendCapHolds ? "held" : "exceeded"}
             </li>
             <li>
-              Taps: {summary.results.map((r) => (r.decision === 1 ? "✓" : `✕${r.reasonCode}`)).join("  ")}
+              Taps: {summary.results.map((r) => (r.decision === 1 ? "approved" : `declined (code ${r.reasonCode})`)).join(", ")}
             </li>
           </ul>
         </div>
