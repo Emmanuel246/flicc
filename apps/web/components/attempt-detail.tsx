@@ -10,10 +10,11 @@ export const THRESHOLD_BPS = 8000;
 /** Horizontal bars of each signal's contribution to the risk score (A10). */
 export function SignalBars({ signals, scoreBps }: { signals: Signal[]; scoreBps?: number }) {
   if (!signals.length) return <p className="text-sm text-muted">No risk signals contributed to this score.</p>;
-  const max = Math.max(...signals.map((s) => s.contributionBps), 1);
+  const sorted = [...signals].sort((a, b) => b.contributionBps - a.contributionBps);
+  const max = Math.max(...sorted.map((s) => s.contributionBps), 1);
   return (
-    <ul className="space-y-2.5" aria-label="Risk signal contributions">
-      {signals.map((s) => (
+    <ul className="space-y-2.5" aria-label="Risk signal contributions, largest first">
+      {sorted.map((s) => (
         <li key={s.name}>
           <div className="flex items-baseline justify-between gap-2 text-sm">
             <span className="font-medium capitalize">{prettySignal(s.name)}</span>

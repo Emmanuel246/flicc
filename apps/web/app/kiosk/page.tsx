@@ -8,6 +8,9 @@ import { formatAmount, formatMs, formatSerial, formatToken, parseAmount, shortId
 import { nfcSupport, useNfcScan } from "@/lib/nfc";
 import type { Merchant, Order } from "@/lib/schemas";
 import { DEMO_CARDS, type TapResponse } from "@/lib/shared";
+import { menuFor, tipAmount, TIP_OPTIONS, type MenuItem } from "@/lib/menu";
+import { UI_STRINGS } from "@/lib/ui-strings";
+import QRCode from "qrcode";
 import { ReasonLine, RuleFlags, ScoreMeter, SignalBars } from "@/components/attempt-detail";
 import {
   Badge,
@@ -41,7 +44,8 @@ export default function KioskPage() {
   const [step, setStep] = useState<Step>({ kind: "merchant" });
   const [items, setItems] = useState<Item[]>([]);
   const [amountInput, setAmountInput] = useState("");
-  const [orderMode, setOrderMode] = useState<"amount" | "items">("amount");
+  const [orderMode, setOrderMode] = useState<"amount" | "items">("items");
+  const [tipPct, setTipPct] = useState<number>(0);
 
   const loadMerchants = useCallback(() => {
     setLoadError(null);
@@ -63,8 +67,11 @@ export default function KioskPage() {
   useEffect(loadMerchants, [loadMerchants]);
 
   const merchant = merchants?.find((m) => m.id === merchantId) ?? null;
-  const itemsTotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
-  const amount = orderMode === "items" ? (itemsTotal > 0 ? itemsTotal : null) : parseAmount(amountInput);
+  const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const tip = orderMode === "items" ? tipAmount(subtotal, tipPct) : 0;
+  const amount = orderMode === "items" ? (subtotal > 0 ? subtotal + tip : null) : parseAmount(amountInput);
+  const orderLines: Item[] =
+    orderMode === "items" ? (tip > 0 ? [...items, { name: `Tip ${tipPct}%`, qty: 1, price: tip }] : items) : [];
 
   const chooseMerchant = (id: string) => {
     setMerchantId(id);
@@ -77,6 +84,7 @@ export default function KioskPage() {
   const newOrder = () => {
     setItems([]);
     setAmountInput("");
+    setTipPct(0);
     setStep({ kind: "order" });
   };
 
@@ -131,22 +139,22 @@ export default function KioskPage() {
       {step.kind === "order" && (
         <Panel tone="paper">
           <div role="tablist" aria-label="Order input" className="chip mb-4 grid grid-cols-2 rounded-full p-1 text-sm">
-            {(["amount", "items"] as const).map((m) => (
+            {(["items", "amount"] as const).map((m) => (
               <button
                 key={m}
                 role="tab"
                 aria-selected={orderMode === m}
                 onClick={() => setOrderMode(m)}
-                className={cx("rounded-full py-2 font-semibold", orderMode === m ? "bg-ink text-white" : "text-muted hover:text-ink")}
+                className={cx("rounded-full py-2 font-semibold", orderMode === m ? "bg-ink text-bg" : "text-muted hover:text-ink")}
               >
-                {m === "amount" ? "Amount" : "Items"}
+                {m === "amount" ? "Custom amount" : "Menu"}
               </button>
             ))}
           </div>
           {orderMode === "amount" ? (
             <AmountPad value={amountInput} onChange={setAmountInput} />
           ) : (
-            <ItemBuilder items={items} onChange={setItems} />
+            <MenuOrder merchantId={merchantId} items={items} onChange={setItems} tipPct={tipPct} onTip={setTipPct} />
           )}
           <Button
             size="lg"
@@ -154,7 +162,11 @@ export default function KioskPage() {
             disabled={amount === null}
             onClick={() => setStep({ kind: "summary" })}
           >
-            {amount === null ? "Enter an amount" : `Review ${formatToken(amount)}`}
+            {amount === null
+              ? orderMode === "items"
+                ? "Add items to the cart"
+                : "Enter an amount"
+              : `Pay ${formatToken(amount)}`}
           </Button>
         </Panel>
       )}
@@ -163,7 +175,7 @@ export default function KioskPage() {
         <Summary
           merchant={merchant}
           amount={amount}
-          items={orderMode === "items" ? items : []}
+          items={orderLines}
           onBack={() => setStep({ kind: "order" })}
           onCreated={(order) => setStep({ kind: "pay", order })}
         />
@@ -193,7 +205,15 @@ export default function KioskPage() {
           serial={step.serial}
           result={step.result}
           onNew={newOrder}
-          onRetry={() => setStep({ kind: "summary" })}
+          onRetry={async () => {
+            const o = step.order;
+            const order = await flicc.createOrder({
+              merchantId: o.merchantId,
+              amount: o.amount,
+              items: o.items && o.items.length ? o.items : undefined,
+            });
+            setStep({ kind: "pay", order });
+          }}
         />
       )}
     </div>
@@ -261,89 +281,130 @@ function AmountPad({ value, onChange }: { value: string; onChange: (v: string) =
   );
 }
 
-function ItemBuilder({ items, onChange }: { items: Item[]; onChange: (items: Item[]) => void }) {
-  const [name, setName] = useState("");
-  const [price, setPrice] = useState("");
-  const parsedPrice = parseAmount(price);
-  const add = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim() || parsedPrice === null) return;
-    const existing = items.findIndex((i) => i.name === name.trim() && i.price === parsedPrice);
-    if (existing >= 0) {
-      onChange(items.map((i, idx) => (idx === existing ? { ...i, qty: i.qty + 1 } : i)));
-    } else {
-      onChange([...items, { name: name.trim(), qty: 1, price: parsedPrice }]);
-    }
-    setName("");
-    setPrice("");
+function MenuOrder({
+  merchantId,
+  items,
+  onChange,
+  tipPct,
+  onTip,
+}: {
+  merchantId: string | null;
+  items: Item[];
+  onChange: (items: Item[]) => void;
+  tipPct: number;
+  onTip: (pct: number) => void;
+}) {
+  const menu = menuFor(merchantId);
+  const qtyOf = (name: string) => items.find((i) => i.name === name)?.qty ?? 0;
+  const setQty = (m: { name: string; price: number }, qty: number) => {
+    const idx = items.findIndex((i) => i.name === m.name);
+    if (qty <= 0) return onChange(items.filter((i) => i.name !== m.name));
+    const line = { name: m.name, qty, price: m.price };
+    onChange(idx >= 0 ? items.map((i, j) => (j === idx ? line : i)) : [...items, line]);
   };
-  const total = items.reduce((s, i) => s + i.qty * i.price, 0);
+  const subtotal = items.reduce((sum, i) => sum + i.qty * i.price, 0);
+  const tip = tipAmount(subtotal, tipPct);
+
   return (
-    <div className="space-y-3">
-      <form onSubmit={add} className="flex gap-2">
-        <label className="sr-only" htmlFor="item-name">
-          Item name
-        </label>
-        <input
-          id="item-name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Item"
-          maxLength={40}
-          className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-raised px-3 text-sm outline-none focus:border-brand"
-        />
-        <label className="sr-only" htmlFor="item-price">
-          Price in fUSDC
-        </label>
-        <input
-          id="item-price"
-          value={price}
-          inputMode="decimal"
-          onChange={(e) => setPrice(e.target.value)}
-          placeholder="Price"
-          className="tabular h-11 w-24 rounded-xl border border-line bg-raised px-3 text-sm outline-none focus:border-brand"
-        />
-        <Button type="submit" variant="secondary" disabled={!name.trim() || parsedPrice === null}>
-          Add
-        </Button>
-      </form>
+    <div className="space-y-4">
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Menu">
+        {menu.map((m: MenuItem) => {
+          const q = qtyOf(m.name);
+          return (
+            <li key={m.id}>
+              <button
+                type="button"
+                onClick={() => setQty(m, q + 1)}
+                aria-label={`Add ${m.name}, ${formatAmount(m.price)} fUSDC${q ? `, ${q} in cart` : ""}`}
+                className={cx(
+                  "relative flex h-full min-h-[92px] w-full flex-col items-start justify-between rounded-2xl bg-raised p-3 text-left transition-[box-shadow,translate] active:translate-y-px",
+                  q ? "shadow-[0_0_0_2px_var(--color-ink)]" : "ring-soft hover:shadow-[0_0_0_2px_rgb(0_0_0/0.12)]",
+                )}
+              >
+                <span className="text-2xl" aria-hidden>
+                  {m.emoji}
+                </span>
+                <span>
+                  <span className="block text-sm leading-tight font-semibold">{m.name}</span>
+                  <span className="tabular text-xs text-muted">{formatAmount(m.price)}</span>
+                </span>
+                {q > 0 && (
+                  <span className="tabular absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-ink text-xs font-bold text-bg">
+                    {q}
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
       {items.length === 0 ? (
-        <Empty>Add the items being bought.</Empty>
+        <Empty>Tap items to add them to the cart.</Empty>
       ) : (
-        <ul className="divide-y divide-line rounded-xl border border-line">
-          {items.map((it, idx) => (
-            <li key={idx} className="flex items-center gap-2 px-3 py-2 text-sm">
-              <span className="flex-1 truncate">{it.name}</span>
+        <ul className="ring-soft divide-y divide-line rounded-2xl bg-raised/70" aria-label="Cart">
+          {items.map((it) => (
+            <li key={it.name} className="flex items-center gap-2 px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1 truncate">{it.name}</span>
               <div className="flex items-center gap-1">
                 <button
+                  type="button"
                   aria-label={`Remove one ${it.name}`}
-                  className="size-7 rounded-md bg-raised"
-                  onClick={() =>
-                    onChange(
-                      items.flatMap((i, j) => (j !== idx ? [i] : i.qty > 1 ? [{ ...i, qty: i.qty - 1 }] : [])),
-                    )
-                  }
+                  className="grid size-9 place-items-center rounded-full bg-bg text-lg"
+                  onClick={() => setQty(it, it.qty - 1)}
                 >
                   −
                 </button>
-                <span className="tabular w-6 text-center">{it.qty}</span>
+                <span className="tabular w-6 text-center font-semibold">{it.qty}</span>
                 <button
+                  type="button"
                   aria-label={`Add one ${it.name}`}
-                  className="size-7 rounded-md bg-raised"
-                  onClick={() => onChange(items.map((i, j) => (j === idx ? { ...i, qty: i.qty + 1 } : i)))}
+                  className="grid size-9 place-items-center rounded-full bg-bg text-lg"
+                  onClick={() => setQty(it, it.qty + 1)}
                 >
                   +
                 </button>
               </div>
-              <span className="tabular w-20 text-right">{formatAmount(it.price * it.qty)}</span>
+              <span className="tabular w-16 text-right">{formatAmount(it.price * it.qty)}</span>
             </li>
           ))}
-          <li className="flex justify-between px-3 py-2 text-sm font-semibold">
-            <span>Total</span>
-            <span className="tabular">{formatToken(total)}</span>
-          </li>
         </ul>
       )}
+
+      <div>
+        <div className="mb-2 text-xs font-medium text-muted">Tip (optional)</div>
+        <div role="radiogroup" aria-label="Tip" className="chip grid grid-cols-4 rounded-full p-1 text-sm">
+          {TIP_OPTIONS.map((pct) => (
+            <button
+              key={pct}
+              type="button"
+              role="radio"
+              aria-checked={tipPct === pct}
+              onClick={() => onTip(pct)}
+              className={cx("rounded-full py-1.5 font-semibold", tipPct === pct ? "bg-ink text-bg" : "text-muted hover:text-ink")}
+            >
+              {pct === 0 ? "None" : `${pct}%`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <dl className="space-y-1 text-sm">
+        <div className="flex justify-between text-muted">
+          <dt>Subtotal</dt>
+          <dd className="tabular">{formatAmount(subtotal)}</dd>
+        </div>
+        {tip > 0 && (
+          <div className="flex justify-between text-muted">
+            <dt>Tip {tipPct}%</dt>
+            <dd className="tabular">{formatAmount(tip)}</dd>
+          </div>
+        )}
+        <div className="flex justify-between text-base font-extrabold">
+          <dt>Total</dt>
+          <dd className="tabular">{formatToken(subtotal + tip)}</dd>
+        </div>
+      </dl>
     </div>
   );
 }
@@ -533,6 +594,7 @@ function Processing({
   const { attempts } = useFeed();
   const [error, setError] = useState<{ message: string; code: string } | null>(null);
   const live = useMemo(() => attempts.find((a) => a.orderId === order.orderId), [attempts, order.orderId]);
+  const { lang } = useAppState();
 
   // Send exactly one /tap per mount. A second tap on the same order would be a
   // replay (code 7), so guard against StrictMode's double effect invocation.
@@ -583,7 +645,9 @@ function Processing({
       <div className="flex items-center gap-3">
         <Spinner className="size-5 text-brand" />
         <div>
-          <div className="font-semibold">Processing {formatToken(order.amount)}</div>
+          <div className="font-semibold">
+            {UI_STRINGS.checking[lang]} {formatToken(order.amount)}
+          </div>
           <div className="text-xs text-muted">
             Card {formatSerial(serial)} {tapSource === "simulated" && "· simulated tap"}
           </div>
@@ -614,9 +678,29 @@ function Receipt({
   serial: string;
   result: TapResponse;
   onNew: () => void;
-  onRetry: () => void;
+  onRetry: () => Promise<void> | void;
 }) {
   const approved = result.decision === 1;
+  const { lang } = useAppState();
+  const [qr, setQr] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!result.explorerUrl) return;
+    QRCode.toString(result.explorerUrl, { type: "svg", margin: 1, color: { dark: "#141414", light: "#ffffff" } })
+      .then(setQr)
+      .catch(() => setQr(null));
+  }, [result.explorerUrl]);
+  const retry = async () => {
+    setRetrying(true);
+    setRetryError(null);
+    try {
+      await onRetry();
+    } catch (e) {
+      setRetryError(errorMessage(e));
+      setRetrying(false);
+    }
+  };
   return (
     <div className="space-y-4">
       <Panel tone={approved ? "lime" : "pink"} className="text-center">
@@ -632,9 +716,17 @@ function Receipt({
         <h2 className={cx("mt-3 text-2xl font-semibold", approved ? "text-approve" : "text-decline")}>
           {approved ? "Approved" : "Declined"}
         </h2>
-        <p className="mx-auto mt-1 max-w-sm text-base" aria-live="assertive">
+        <p className="mx-auto mt-1 max-w-sm text-base break-words" aria-live="assertive">
           <ReasonLine code={result.reasonCode} messages={result.messages} />
         </p>
+        {!approved && (
+          <p className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full bg-raised px-4 py-1.5 text-lg font-extrabold tracking-[-0.02em] text-ink">
+            <svg viewBox="0 0 20 20" className="size-5 text-approve" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4 10.5l4 4 8-9" />
+            </svg>
+            {UI_STRINGS.notCharged[lang]}
+          </p>
+        )}
         <div className="tabular mt-4 text-4xl font-semibold">{formatAmount(order.amount)}</div>
         <div className="text-sm text-muted">fUSDC · {order.merchantId}</div>
         <div className="mt-3 flex flex-wrap justify-center gap-1.5">
@@ -661,7 +753,30 @@ function Receipt({
             )
           }
         />
-        {!approved && <p className="text-xs text-muted">No tokens moved. A declined order is final; start a new order to retry.</p>}
+        {!approved && (
+          <p className="text-xs text-muted">
+            No tokens moved. A declined order is final on-chain, so trying another card opens a new order with the same items.
+          </p>
+        )}
+        {approved && (
+          <div className="flex items-center gap-4 border-t border-line pt-3">
+            {qr ? (
+              <div
+                className="size-28 shrink-0 overflow-hidden rounded-xl bg-white p-1"
+                role="img"
+                aria-label="QR code linking to this transaction on Solana Explorer"
+                dangerouslySetInnerHTML={{ __html: qr }}
+              />
+            ) : (
+              <div className="grid size-28 shrink-0 place-items-center rounded-xl border border-dashed border-line p-2 text-center text-[11px] text-faint">
+                QR appears with a devnet transaction
+              </div>
+            )}
+            <p className="text-xs text-muted">
+              {qr ? "Scan to open the transaction on Solana Explorer." : "Mock mode has no transaction to link to."}
+            </p>
+          </div>
+        )}
       </Panel>
 
       <Panel tone="peach" className="space-y-4">
@@ -670,11 +785,14 @@ function Receipt({
         <SignalBars signals={result.topSignals} />
       </Panel>
 
+      {retryError && <ErrorNote message={retryError} />}
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" onClick={onRetry}>
-          {approved ? "Same amount again" : "Retry as new order"}
+        <Button variant={approved ? "secondary" : "primary"} onClick={retry} loading={retrying}>
+          {approved ? "Same order again" : "Try another card"}
         </Button>
-        <Button onClick={onNew}>New order</Button>
+        <Button variant={approved ? "primary" : "secondary"} onClick={onNew} disabled={retrying}>
+          New order
+        </Button>
       </div>
     </div>
   );

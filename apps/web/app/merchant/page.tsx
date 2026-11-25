@@ -54,7 +54,7 @@ export default function MerchantPage() {
                 role="tab"
                 aria-selected={m.id === id}
                 onClick={() => select(m.id)}
-                className={cx("rounded-full px-3.5 py-1.5 text-sm font-semibold", m.id === id ? "bg-ink text-white" : "text-muted hover:text-ink")}
+                className={cx("rounded-full px-3.5 py-1.5 text-sm font-semibold", m.id === id ? "bg-ink text-bg" : "text-muted hover:text-ink")}
               >
                 {m.id}
               </button>

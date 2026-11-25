@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAppState } from "@/lib/app-state";
 import { useFeed } from "@/lib/feed";
 import { LangToggle, MockBadge, NavLink, cx } from "./ui";
+import { ThemeToggle } from "./theme-toggle";
 
 const ROUTES = [
   { href: "/kiosk", label: "Kiosk" },
@@ -33,9 +34,10 @@ export function Header() {
             </NavLink>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <StatusDots apiOk={health.kind === "ok"} apiLoading={health.kind === "loading"} feed={status} />
           <LangToggle />
+          <ThemeToggle />
         </div>
       </div>
       {/* Phones and small tablets: full-width segmented nav, no sideways scroll. */}

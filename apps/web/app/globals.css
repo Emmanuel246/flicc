@@ -44,8 +44,58 @@
   100% { transform: scale(1); opacity: 1; }
 }
 
-html {
+/* ---------- Light and dark ---------- */
+:root {
+  --card-edge: rgb(255 255 255 / 0.92);
+  --paper-a: #fcfcfc;
+  --paper-b: #f6f6f5;
+  --chip-a: rgb(247 253 255 / 0.97);
+  --chip-b: rgb(240 250 254 / 0.93);
+  --chip-ring: rgb(0 0 0 / 0.047);
   color-scheme: light;
+}
+
+/* Dark: deep canvas and paper panels; pastel cards stay light (see below). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #0e0f12; --color-surface: #16181c; --color-raised: #1f2228; --color-line: #2d313a;
+    --color-ink: #f3f3f1; --color-muted: #a9adb5; --color-faint: #7d828c;
+    --color-brand: #a6cf74; --color-brand-strong: #bfe08f;
+    --color-approve: #84d68f; --color-approve-bg: #16301c; --color-decline: #ff8fa1; --color-decline-bg: #3b1621;
+    --color-warn: #f6c661; --color-warn-bg: #3a2d10; --color-info: #b8b5ff;
+    --card-edge: rgb(255 255 255 / 0.07); --paper-a: #17191d; --paper-b: #141619;
+    --chip-a: rgb(36 39 46 / 0.97); --chip-b: rgb(30 33 39 / 0.93); --chip-ring: rgb(255 255 255 / 0.07);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --color-bg: #0e0f12; --color-surface: #16181c; --color-raised: #1f2228; --color-line: #2d313a;
+  --color-ink: #f3f3f1; --color-muted: #a9adb5; --color-faint: #7d828c;
+  --color-brand: #a6cf74; --color-brand-strong: #bfe08f;
+  --color-approve: #84d68f; --color-approve-bg: #16301c; --color-decline: #ff8fa1; --color-decline-bg: #3b1621;
+  --color-warn: #f6c661; --color-warn-bg: #3a2d10; --color-info: #b8b5ff;
+  --card-edge: rgb(255 255 255 / 0.07); --paper-a: #17191d; --paper-b: #141619;
+  --chip-a: rgb(36 39 46 / 0.97); --chip-b: rgb(30 33 39 / 0.93); --chip-ring: rgb(255 255 255 / 0.07);
+  color-scheme: dark;
+}
+
+/*
+ * Pastel cards always carry the light palette, in both themes, so their
+ * contents stay high-contrast on the light gradients.
+ */
+.tone-pink, .tone-mist, .tone-lime, .tone-peach, .tone-lavender {
+  --color-bg: #f0f0f0; --color-surface: #fafafa; --color-raised: #ffffff; --color-line: #e3e1dd;
+  --color-ink: #141414; --color-muted: #55524e; --color-faint: #8b8489;
+  --color-brand: #4f7433; --color-brand-strong: #3d5c27;
+  --color-approve: #2f6b2a; --color-approve-bg: #e2efd3; --color-decline: #b3243e; --color-decline-bg: #fbe2ea;
+  --color-warn: #8a5a00; --color-warn-bg: #fcefd6; --color-info: #3f3c94;
+  --chip-a: rgb(247 253 255 / 0.97); --chip-b: rgb(240 250 254 / 0.93); --chip-ring: rgb(0 0 0 / 0.047);
+  --card-edge: rgb(255 255 255 / 0.85);
+  color: var(--color-ink);
+  color-scheme: light;
+}
+
+html {
   background: var(--color-bg);
 }
 body {
@@ -69,10 +119,10 @@ body {
   position: relative;
   overflow: hidden;
   border-radius: var(--radius-card);
-  border: 1.6px solid rgb(255 255 255 / 0.92);
+  border: 1.6px solid var(--card-edge);
   box-shadow: 0 2px 16px rgb(24 30 45 / 0.045);
 }
-.tone-paper { background: linear-gradient(180deg, #fcfcfc 0%, #f6f6f5 100%); }
+.tone-paper { background: linear-gradient(180deg, var(--paper-a) 0%, var(--paper-b) 100%); }
 .tone-pink {
   background:
     radial-gradient(120% 140% at 92% 100%, rgb(255 236 246 / 0.95) 0%, rgb(255 236 246 / 0) 62%),
@@ -93,11 +143,11 @@ body {
 
 /* White pill with a soft ring instead of a border. */
 .chip {
-  background: linear-gradient(180deg, rgb(247 253 255 / 0.97) 0%, rgb(240 250 254 / 0.93) 100%);
-  box-shadow: 0 0 0 3px rgb(0 0 0 / 0.047);
+  background: linear-gradient(180deg, var(--chip-a) 0%, var(--chip-b) 100%);
+  box-shadow: 0 0 0 3px var(--chip-ring);
   backdrop-filter: blur(7px);
 }
-.ring-soft { box-shadow: 0 0 0 2.8px rgb(0 0 0 / 0.045); }
+.ring-soft { box-shadow: 0 0 0 2.8px var(--chip-ring); }
 
 /* The Sunday-bar gradient, used for highlights and the card skin. */
 .grad-gold {

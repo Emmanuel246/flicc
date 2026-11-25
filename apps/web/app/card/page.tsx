@@ -95,7 +95,7 @@ export default function CardPage() {
                 role="tab"
                 aria-selected={view === v}
                 onClick={() => setView(v)}
-                className={cx("rounded-full py-2 font-semibold", view === v ? "bg-ink text-white" : "text-muted hover:text-ink")}
+                className={cx("rounded-full py-2 font-semibold", view === v ? "bg-ink text-bg" : "text-muted hover:text-ink")}
               >
                 {v === "open" ? "Open a card" : "Issue a new card"}
               </button>
