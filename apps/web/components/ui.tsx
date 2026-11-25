@@ -130,7 +130,7 @@ export function DecisionBadge({ decision }: { decision: number | undefined }) {
 export function LangToggle() {
   const { lang, setLang } = useAppState();
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5 sm:gap-2">
       <div role="group" aria-label="Message language" className="chip inline-flex rounded-full p-0.5 text-xs">
         {(["en", "pidgin"] as const).map((l) => (
           <button
@@ -148,7 +148,8 @@ export function LangToggle() {
       </div>
       {lang === "pidgin" && PIDGIN_IS_DRAFT && (
         <Badge tone="warn" title="Pidgin text has not been signed off by a native speaker yet.">
-          Pidgin (draft)
+          <span className="sm:hidden">Draft</span>
+          <span className="hidden sm:inline">Pidgin (draft)</span>
         </Badge>
       )}
     </div>
@@ -207,14 +208,15 @@ export function Skeleton({ className }: { className?: string }) {
   return <div className={cx("animate-pulse rounded-2xl bg-white/60", className)} />;
 }
 
-export function NavLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+export function NavLink({ href, active, children, className }: { href: string; active: boolean; children: React.ReactNode; className?: string }) {
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
       className={cx(
-        "rounded-full px-3.5 py-1.5 text-sm font-semibold tracking-[-0.01em] transition-colors",
+        "flex rounded-full px-3.5 py-1.5 text-sm font-semibold tracking-[-0.01em] transition-colors",
         active ? "bg-ink text-white" : "text-muted hover:text-ink hover:bg-white/70",
+        className,
       )}
     >
       {children}

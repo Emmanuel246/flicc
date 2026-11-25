@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { ApiError, errorMessage, flicc } from "@/lib/api";
@@ -17,6 +17,7 @@ import { signPrepared, SignFlowError } from "@/lib/wallet-sign";
 import { AttemptRow } from "@/components/attempt-list";
 import { Badge, Button, DemoBadge, Empty, ErrorNote, ExplorerLink, MockBadge, Panel, PanelTitle, Skeleton, cx } from "@/components/ui";
 import { WalletButton } from "@/components/wallet";
+import { CardCarousel } from "@/components/card-carousel";
 
 const MY_CARDS_KEY = "flicc.card.mine";
 
@@ -38,6 +39,8 @@ export default function CardPage() {
   const [serial, setSerial] = useState<string | null>(null);
   const [mine, setMine] = useState<string[]>([]);
   const [view, setView] = useState<"open" | "issue">("open");
+  // Bumped when the open card changes (deposit, lock) so the deck refreshes.
+  const [deckVersion, setDeckVersion] = useState(0);
 
   useEffect(() => {
     const m = loadMine();
@@ -54,12 +57,15 @@ export default function CardPage() {
     if (m[0]) setSerial(m[0]);
   }, []);
 
+  // Keep the deck order stable so the carousel rolls to a card instead of reshuffling.
   const open = (s: string) => {
     setSerial(s);
-    const next = [s, ...mine.filter((x) => x !== s)];
+    if (mine.includes(s)) return;
+    const next = [s, ...mine];
     setMine(next);
     saveMine(next);
   };
+  const deck = [...mine, ...DEMO_CARDS.map((c) => c.serial).filter((d) => !mine.includes(d))];
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -76,7 +82,10 @@ export default function CardPage() {
       </div>
 
       {serial ? (
-        <CardView serial={serial} />
+        <>
+          <CardDeck serials={deck} selected={serial} onSelect={open} version={deckVersion} />
+          <CardView serial={serial} onChanged={() => setDeckVersion((v) => v + 1)} />
+        </>
       ) : (
         <>
           <div role="tablist" className="chip grid grid-cols-2 rounded-full p-1 text-sm">
@@ -291,12 +300,35 @@ function ModeOption({ active, onClick, title, body, badge }: { active: boolean; 
   );
 }
 
-function CardView({ serial }: { serial: string }) {
+/** Loads every card opened on this device and shows them in the 3D carousel. */
+function CardDeck({ serials, selected, onSelect, version }: { serials: string[]; selected: string; onSelect: (s: string) => void; version: number }) {
+  const [cards, setCards] = useState<CardDetail[] | null>(null);
+  const key = serials.join(",");
+  useEffect(() => {
+    let cancelled = false;
+    Promise.allSettled(serials.map((s) => flicc.getCard(s))).then((res) => {
+      if (cancelled) return;
+      setCards(res.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])));
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, version]);
+
+  if (!cards) return <div className="card h-[360px] animate-pulse bg-black/90 sm:h-[440px]" />;
+  if (!cards.some((c) => c.serial === selected)) return null;
+  return <CardCarousel cards={cards} selected={selected} onSelect={onSelect} />;
+}
+
+function CardView({ serial, onChanged }: { serial: string; onChanged: () => void }) {
   const { onCardFunded } = useFeed();
   const { mode } = useAppState();
   const [card, setCard] = useState<CardDetail | null>(null);
   const [error, setError] = useState<{ message: string; notFound: boolean } | null>(null);
   const [arrival, setArrival] = useState<{ amount: number; signature: string | null } | null>(null);
+  const onChangedRef = useRef(onChanged);
+  onChangedRef.current = onChanged;
 
   const load = useCallback(() => {
     flicc
@@ -304,6 +336,7 @@ function CardView({ serial }: { serial: string }) {
       .then((c) => {
         setCard(c);
         setError(null);
+        onChangedRef.current();
       })
       .catch((e) => setError({ message: errorMessage(e), notFound: e instanceof ApiError && e.status === 404 }));
   }, [serial]);
@@ -339,7 +372,22 @@ function CardView({ serial }: { serial: string }) {
 
   return (
     <div className="space-y-5">
-      <CardSkin card={card} />
+      <Panel tone="lime" className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="text-xs font-medium text-muted">Balance</div>
+          <div className="tabular text-[40px] leading-none font-extrabold tracking-[-0.04em]">
+            {formatAmount(card.balance)}
+            <span className="ml-1.5 text-base font-bold tracking-normal text-muted">fUSDC</span>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {card.locked ? <Badge tone="decline">Locked</Badge> : <Badge tone="approve">Active</Badge>}
+          {card.fundingMode === "generated" ? <DemoBadge /> : <Badge tone="brand">Linked wallet</Badge>}
+          <Badge>
+            <span className="font-mono">{formatSerial(card.serial)}</span>
+          </Badge>
+        </div>
+      </Panel>
 
       {arrival && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-approve/40 bg-approve-bg p-3 text-sm text-approve">
@@ -378,42 +426,6 @@ function CardView({ serial }: { serial: string }) {
           </ul>
         )}
       </Panel>
-    </div>
-  );
-}
-
-function CardSkin({ card }: { card: CardDetail }) {
-  return (
-    <div
-      className={cx(
-        "relative aspect-[1.586] w-full max-w-sm overflow-hidden rounded-[22px] p-5 text-white shadow-[0_14px_32px_rgb(64_74_44/0.25)]",
-        card.locked ? "grayscale" : "",
-      )}
-      style={{
-        background:
-          "radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 0.22) 0%, rgb(255 255 255 / 0) 55%), linear-gradient(160deg, #f2b705 0%, #e7b208 22%, #a8a422 50%, #6a8f33 76%, #3d7a3e 100%)",
-        border: "2px solid rgb(255 255 255 / 0.85)",
-      }}
-    >
-      <div className="absolute -top-16 -right-16 size-56 rounded-full bg-white/10" aria-hidden />
-      <div className="relative flex h-full flex-col justify-between">
-        <div className="flex items-start justify-between">
-          <span className="text-lg font-extrabold tracking-[-0.03em]">Flicc</span>
-          <div className="flex gap-1.5">
-            {card.fundingMode === "generated" && <span className="rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-semibold uppercase">Demo</span>}
-            {card.locked && <span className="rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-semibold uppercase">Locked</span>}
-          </div>
-        </div>
-        <div>
-          <div className="text-xs text-white/70">Balance</div>
-          <div className="tabular text-[34px] font-extrabold tracking-[-0.035em]">{formatAmount(card.balance)}</div>
-          <div className="text-xs text-white/70">fUSDC</div>
-        </div>
-        <div className="flex items-end justify-between">
-          <span className="font-mono text-sm tracking-wider">{formatSerial(card.serial)}</span>
-          <span className="text-[10px] text-white/70 uppercase">{card.fundingMode === "linked" ? "Linked wallet" : "Custodial"}</span>
-        </div>
-      </div>
     </div>
   );
 }

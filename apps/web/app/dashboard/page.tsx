@@ -155,8 +155,10 @@ function MoneyInTransit() {
   return (
     <Panel tone="pink">
       <PanelTitle aside={pending.length > 0 && <Badge tone="warn">{pending.length} in flight</Badge>}>Money in transit</PanelTitle>
-      <div className="grid grid-cols-3 gap-3">
-        <Stat label="Pending amount" value={formatAmount(amount)} sub="fUSDC" tone={amount > 0 ? "warn" : undefined} />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="col-span-2 sm:col-span-1">
+          <Stat label="Pending amount" value={formatAmount(amount)} sub="fUSDC" tone={amount > 0 ? "warn" : undefined} />
+        </div>
         <Stat label="Median confirm" value={formatMs(median)} sub={recentConfirms.length ? `last ${recentConfirms.length} on feed` : "no data yet"} />
         <Stat label="Last confirm" value={formatMs(last)} />
       </div>

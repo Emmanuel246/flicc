@@ -70,38 +70,40 @@ function Surfaces() {
       </h2>
       <p className={s.sub}>Kiosk, merchant, dashboard and card</p>
 
-      <span className={cx("chip", s.chipItem, s.chipFloat)}>
-        Tap with NFC
+      <span className={cx("chip", s.chipItem, s.chipFloat)} aria-hidden>
         <ContactlessIcon />
+        Tap with NFC
       </span>
 
       <nav className={s.chips} aria-label="Open a surface">
-        <div className={cx(s.row, s.r1)}>
-          <Link href="/kiosk" className={cx("chip", s.chipItem)}>
-            Kiosk
-            <KioskIcon />
-          </Link>
-        </div>
-        <div className={cx(s.row, s.r2)}>
-          <Link href="/merchant" className={cx("chip", s.chipItem)}>
-            Merchant
-            <StoreIcon />
-          </Link>
-          <Link href="/dashboard" className={cx("chip", s.chipItem)}>
-            Dashboard
-            <ChartIcon />
-          </Link>
-        </div>
-        <div className={cx(s.row, s.r3)}>
-          <Link href="/card" className={cx("chip", s.chipItem)}>
-            My card
-            <CardIcon />
-          </Link>
-          <a href="https://explorer.solana.com/?cluster=devnet" target="_blank" rel="noopener noreferrer" className={cx("chip", s.chipItem)}>
-            Explorer
-            <SolanaIcon />
-          </a>
-        </div>
+        <Link href="/kiosk" className={cx("chip", s.chipItem)}>
+          <KioskIcon />
+          Kiosk
+        </Link>
+        <Link href="/merchant" className={cx("chip", s.chipItem)}>
+          <StoreIcon />
+          Merchant
+        </Link>
+        <Link href="/dashboard" className={cx("chip", s.chipItem)}>
+          <ChartIcon />
+          Dashboard
+        </Link>
+        <Link href="/card" className={cx("chip", s.chipItem)}>
+          <CardIcon />
+          My card
+        </Link>
+        <a
+          href="https://explorer.solana.com/?cluster=devnet"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cx("chip", s.chipItem, s.chipWide)}
+        >
+          <SolanaIcon />
+          Solana Explorer
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={s.ext} aria-hidden>
+            <path d="M7 13l6-6M8 7h5v5" />
+          </svg>
+        </a>
       </nav>
     </section>
   );

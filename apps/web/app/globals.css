@@ -26,8 +26,8 @@
   --color-warn-bg: #fcefd6;
   --color-info: #3f3c94;
 
-  --font-sans: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "Plus Jakarta Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --radius-card: 22px;
 
@@ -151,3 +151,21 @@ main .card {
 /* Wallet adapter: match tokens */
 .wallet-adapter-button-trigger { background: var(--color-ink) !important; border-radius: 999px !important; font-family: var(--font-sans) !important; }
 .wallet-adapter-modal-wrapper { font-family: var(--font-sans) !important; }
+
+/* ---------- 3D card faces (card-carousel) ---------- */
+@keyframes fc-drift {
+  0% { transform: translate3d(-6%, -4%, 0) rotate(0deg) scale(1); }
+  50% { transform: translate3d(5%, 4%, 0) rotate(8deg) scale(1.08); }
+  100% { transform: translate3d(-6%, -4%, 0) rotate(0deg) scale(1); }
+}
+@keyframes fc-sheen {
+  0%, 100% { background-position: 160% 0; }
+  50% { background-position: -60% 0; }
+}
+.fc-surface { animation: fc-drift 14s ease-in-out infinite; }
+.fc-sheen {
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.18) 48%, transparent 66%);
+  background-size: 250% 100%;
+  animation: fc-sheen 9s ease-in-out infinite;
+  mix-blend-mode: soft-light;
+}

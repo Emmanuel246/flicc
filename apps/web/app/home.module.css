@@ -66,24 +66,31 @@
 .toastTime { align-self: flex-start; margin-top: calc(var(--u) * 12); font-size: calc(var(--u) * 8.4); font-weight: 500; color: #8b8489; letter-spacing: 0.005em; white-space: nowrap; }
 
 /* ---------- Route chips ---------- */
+/* Two-column grid pinned to the bottom; the tilted NFC label sits in the
+   open space above it and never overlaps a link. */
+.connect { display: flex; flex-direction: column; padding-right: calc(var(--u) * 20); padding-bottom: calc(var(--u) * 18); }
 .chips {
-  position: absolute; left: calc(var(--u) * 11); right: calc(var(--u) * 16); bottom: calc(var(--u) * 13);
-  display: flex; flex-direction: column; gap: calc(var(--u) * 8); z-index: 2;
+  margin-top: auto;
+  display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 9) calc(var(--u) * 10);
+  position: relative; z-index: 2;
 }
-.row { display: flex; gap: calc(var(--u) * 14); }
-.r2 { padding-left: calc(var(--u) * 10); }
 .chipItem {
-  height: calc(var(--u) * 42); display: inline-flex; align-items: center; gap: calc(var(--u) * 10);
-  padding: 0 calc(var(--u) * 17); border-radius: 999px;
-  font-size: calc(var(--u) * 18); font-weight: 500; letter-spacing: -0.018em; color: #131313; white-space: nowrap;
-  transition: box-shadow 0.2s, background 0.2s;
+  height: calc(var(--u) * 46); display: inline-flex; align-items: center; gap: calc(var(--u) * 9);
+  padding: 0 calc(var(--u) * 14); border-radius: 999px; min-width: 0;
+  font-size: calc(var(--u) * 16); font-weight: 600; letter-spacing: -0.018em; color: #131313; white-space: nowrap;
+  transition: box-shadow 0.2s, background 0.2s, translate 0.2s;
 }
-a.chipItem:hover { background: #fff; box-shadow: 0 0 0 3px rgb(0 0 0 / 0.09); }
-.chipItem svg { width: calc(var(--u) * 21); height: calc(var(--u) * 21); flex-shrink: 0; }
+a.chipItem:hover { background: #fff; box-shadow: 0 0 0 3px rgb(0 0 0 / 0.09); translate: 0 -1px; }
+.chipItem svg { width: calc(var(--u) * 20); height: calc(var(--u) * 20); flex-shrink: 0; }
+.chipWide { grid-column: 1 / -1; justify-content: center; }
+.chipItem svg.ext { width: calc(var(--u) * 14); height: calc(var(--u) * 14); margin-left: auto; color: #77746f; }
+.chipWide svg.ext { margin-left: 0; }
 .chipFloat {
-  position: absolute; right: calc(var(--u) * 6); bottom: calc(var(--u) * 124); rotate: -20deg; z-index: 3;
-  box-shadow: 0 0 0 calc(var(--u) * 3.2) rgb(0 0 0 / 0.052);
+  position: absolute; right: calc(var(--u) * 22); bottom: calc(var(--u) * 222); rotate: -12deg; z-index: 3;
+  box-shadow: 0 0 0 calc(var(--u) * 3.2) rgb(0 0 0 / 0.052), 0 calc(var(--u) * 8) calc(var(--u) * 18) rgb(24 30 45 / 0.08);
+  pointer-events: none;
 }
+.chipFloat svg { color: var(--color-lime); }
 
 /* ---------- Hero ---------- */
 .copy { position: relative; z-index: 3; padding: calc(var(--u) * 37) 0 0 calc(var(--u) * 45); }
@@ -205,9 +212,9 @@ a.chipItem:hover { background: #fff; box-shadow: 0 0 0 3px rgb(0 0 0 / 0.09); }
 .toastWrap { animation: detail-settle 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.38s backwards; }
 .connect .h2 { animation: type-unmask 0.64s cubic-bezier(0.22, 1, 0.36, 1) 0.54s backwards; }
 .connect .sub { animation: content-rise 0.48s cubic-bezier(0.16, 1, 0.3, 1) 0.73s backwards; }
-.r1 { animation: content-rise 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.86s backwards; }
-.r2 { animation: content-rise 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.91s backwards; }
-.r3 { animation: content-rise 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.96s backwards; }
+.chips > :nth-child(-n + 2) { animation: content-rise 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.86s backwards; }
+.chips > :nth-child(n + 3) { animation: content-rise 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.91s backwards; }
+.chips > :nth-child(5) { animation: content-rise 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.96s backwards; }
 .chipFloat { animation: detail-settle 0.58s cubic-bezier(0.16, 1, 0.3, 1) 1.02s backwards; }
 .tag { animation: content-rise 0.46s cubic-bezier(0.16, 1, 0.3, 1) 0.44s backwards; }
 .insights .h2 { animation: type-unmask 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.56s backwards; }
@@ -241,28 +248,50 @@ a.chipItem:hover { background: #fff; box-shadow: 0 0 0 3px rgb(0 0 0 / 0.09); }
 @media (max-width: 700px) {
   .stage {
     --u: calc((min(100vw, 560px) - 32px) / 375);
-    width: calc(var(--u) * 375); height: auto;
+    width: 100%; max-width: calc(var(--u) * 375); height: auto;
     grid-template-columns: 1fr; grid-template-rows: none;
-    row-gap: calc(var(--u) * 13);
+    row-gap: 12px;
   }
   .stage > * { grid-column: 1 !important; grid-row: auto !important; }
-  .automate { order: 1; height: calc(var(--u) * 380); }
-  .notif { order: 2; height: calc(var(--u) * 149); }
-  .search { order: 3; }
-  .insights { order: 4; height: calc(var(--u) * 500); }
-  .connect { order: 5; height: calc(var(--u) * 470); }
-  .illo { scale: 0.5981; transform-origin: 0 0; top: calc(var(--u) * 72); }
-  .copy { padding: calc(var(--u) * 26) calc(var(--u) * 20) 0 calc(var(--u) * 22); }
-  .automate .h2 { font-size: calc(var(--u) * 27); line-height: 1.25; }
-  .automate .sub { font-size: calc(var(--u) * 14.5); }
-  .cta { height: calc(var(--u) * 38); font-size: calc(var(--u) * 14); }
-  .toastTitle { font-size: calc(var(--u) * 14); }
-  .toastSub { font-size: calc(var(--u) * 12.5); }
-  .toastTime { font-size: calc(var(--u) * 10); }
-  .search { flex-direction: column; align-items: stretch; padding: calc(var(--u) * 24) calc(var(--u) * 18) calc(var(--u) * 34); }
-  .search .bar2 { width: 100%; height: calc(var(--u) * 58); margin-top: calc(var(--u) * 16); }
-  .input { font-size: calc(var(--u) * 14.5); }
-  .searchErr { left: calc(var(--u) * 20); font-size: calc(var(--u) * 12); }
-  .tag, .day { font-size: calc(var(--u) * 11.5); }
-  .chart { height: calc(var(--u) * 300); }
+
+  .automate { order: 1; height: calc(var(--u) * 430); }
+  .copy { padding: calc(var(--u) * 26) calc(var(--u) * 22) 0; }
+  .automate .h2 { font-size: calc(var(--u) * 30); line-height: 1.18; }
+  .automate .sub { font-size: calc(var(--u) * 15.5); margin-top: calc(var(--u) * 10); }
+  .cta { height: 40px; padding: 0 18px; font-size: 14px; margin-top: calc(var(--u) * 16); }
+  .illo { scale: 0.68; transform-origin: 0 0; left: calc(var(--u) * -30); top: calc(var(--u) * 118); }
+  .pillWf { left: calc(var(--u) * 318); }
+
+  .notif { order: 2; padding: 18px 14px 26px; }
+  .toastWrap { height: 76px; }
+  .toastLedge { top: 60px; }
+  .toastTitle { font-size: 14.5px; }
+  .toastSub { font-size: 13px; }
+  .toastTime { font-size: 11px; }
+  .toastIcon { width: 30px; height: 30px; }
+
+  .search { order: 3; flex-direction: column; align-items: stretch; padding: 22px 16px 36px; }
+  .search .h2 { font-size: 22px; }
+  .search .bar2 { width: 100%; height: 54px; margin-top: 14px; gap: 10px; padding: 0 6px; }
+  .mag, .go { width: 42px; height: 42px; }
+  .input { font-size: 14px; }
+  .searchErr { left: 16px; font-size: 12px; margin-top: 8px; }
+
+  .insights { order: 4; padding: 22px 18px 18px; min-height: 420px; }
+  .tag { height: 30px; font-size: 12.5px; padding: 0 14px; margin-left: 0; }
+  .insights .h2 { font-size: 34px; margin-top: 18px; }
+  .insights .unit { font-size: 16px; }
+  .insights .sub { font-size: 14px; }
+  .chart { height: 240px; gap: 6px; margin-top: 24px; }
+  .bar { font-size: 12px; border-radius: 7px; }
+  .day { font-size: 10px; letter-spacing: 0.02em; }
+
+  .connect { order: 5; padding: 24px 16px 16px; min-height: 0; }
+  .connect .h2 { font-size: 26px; }
+  .connect .sub { font-size: 15px; }
+  .chipFloat { position: static; align-self: flex-start; rotate: -4deg; margin: 22px 0 18px 4px; height: 40px; font-size: 14px; }
+  .chips { margin-top: 0; gap: 8px; }
+  .chipItem { height: 46px; font-size: 15px; padding: 0 14px; gap: 8px; }
+  .chipItem svg { width: 20px; height: 20px; }
+  .chipItem svg.ext { width: 14px; height: 14px; }
 }

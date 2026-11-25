@@ -20,13 +20,13 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-30 bg-bg/80 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 text-[17px] font-extrabold tracking-[-0.03em]">
+      <div className="mx-auto flex max-w-[1400px] items-center gap-x-3 px-4 py-3 sm:gap-x-4 sm:px-6">
+        <Link href="/" className="flex shrink-0 items-center gap-2 text-[17px] font-extrabold tracking-[-0.03em]">
           <Logo />
           <span>Flicc</span>
         </Link>
         <MockBadge />
-        <nav aria-label="Main" className="chip order-3 flex w-full gap-0.5 overflow-x-auto rounded-full p-1 sm:order-none sm:w-auto">
+        <nav aria-label="Main" className="chip hidden gap-0.5 rounded-full p-1 md:flex">
           {ROUTES.map((r) => (
             <NavLink key={r.href} href={r.href} active={pathname?.startsWith(r.href) ?? false}>
               {r.label}
@@ -37,6 +37,16 @@ export function Header() {
           <StatusDots apiOk={health.kind === "ok"} apiLoading={health.kind === "loading"} feed={status} />
           <LangToggle />
         </div>
+      </div>
+      {/* Phones and small tablets: full-width segmented nav, no sideways scroll. */}
+      <div className="px-4 pb-3 md:hidden">
+        <nav aria-label="Main" className="chip grid grid-cols-4 gap-0.5 rounded-full p-1">
+          {ROUTES.map((r) => (
+            <NavLink key={r.href} href={r.href} active={pathname?.startsWith(r.href) ?? false} className="justify-center px-1 text-center">
+              {r.label}
+            </NavLink>
+          ))}
+        </nav>
       </div>
       {health.kind === "down" && (
         <div role="alert" className="bg-decline-bg px-4 py-2 text-center text-sm font-medium text-decline">
@@ -50,7 +60,7 @@ export function Header() {
 function StatusDots({ apiOk, apiLoading, feed }: { apiOk: boolean; apiLoading: boolean; feed: string }) {
   const feedOk = feed === "open";
   return (
-    <div className="hidden items-center gap-3 text-xs text-muted sm:flex">
+    <div className="hidden items-center gap-3 text-xs text-muted lg:flex">
       <span className="flex items-center gap-1.5" title={apiOk ? "API reachable" : "API not reachable"}>
         <Dot ok={apiOk} pending={apiLoading} /> API
       </span>
