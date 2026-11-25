@@ -19,14 +19,14 @@ export function Header() {
   const { status } = useFeed();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-        <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+    <header className="sticky top-0 z-30 bg-bg/80 backdrop-blur-md">
+      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+        <Link href="/" className="flex items-center gap-2 text-[17px] font-extrabold tracking-[-0.03em]">
           <Logo />
           <span>Flicc</span>
         </Link>
         <MockBadge />
-        <nav aria-label="Main" className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto sm:order-none sm:w-auto">
+        <nav aria-label="Main" className="chip order-3 flex w-full gap-0.5 overflow-x-auto rounded-full p-1 sm:order-none sm:w-auto">
           {ROUTES.map((r) => (
             <NavLink key={r.href} href={r.href} active={pathname?.startsWith(r.href) ?? false}>
               {r.label}
@@ -39,7 +39,7 @@ export function Header() {
         </div>
       </div>
       {health.kind === "down" && (
-        <div role="alert" className="border-t border-decline/40 bg-decline-bg px-4 py-2 text-center text-sm text-decline">
+        <div role="alert" className="bg-decline-bg px-4 py-2 text-center text-sm font-medium text-decline">
           API unreachable: {health.message}
         </div>
       )}
@@ -73,9 +73,16 @@ function Dot({ ok, pending }: { ok: boolean; pending?: boolean }) {
 export function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={cx("size-7", className)} aria-hidden>
-      <rect width="32" height="32" rx="9" fill="var(--color-brand)" />
-      <path d="M11 10h11M11 16h8M11 10v13" stroke="var(--color-brand-ink)" strokeWidth="3" strokeLinecap="round" fill="none" />
-      <path d="M22 18.5a5 5 0 0 1 0 6" stroke="var(--color-brand-ink)" strokeWidth="2" strokeLinecap="round" fill="none" />
+      <defs>
+        <linearGradient id="flicc-logo" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f2b705" />
+          <stop offset="0.52" stopColor="#a8a422" />
+          <stop offset="1" stopColor="#3d7a3e" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="10" fill="url(#flicc-logo)" />
+      <path d="M11 10h11M11 16h8M11 10v13" stroke="#fff" strokeWidth="3" strokeLinecap="round" fill="none" />
+      <path d="M22 18.5a5 5 0 0 1 0 6" stroke="#fff" strokeWidth="2" strokeLinecap="round" fill="none" />
     </svg>
   );
 }

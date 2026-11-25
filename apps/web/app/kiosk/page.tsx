@@ -84,7 +84,7 @@ export default function KioskPage() {
     <div className="mx-auto max-w-lg space-y-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Kiosk</h1>
+          <h1 className="text-[28px] font-extrabold tracking-[-0.03em]">Kiosk</h1>
           <p className="text-sm text-muted">{merchant ? `Charging as ${merchant.id}` : "Choose the merchant for this terminal."}</p>
         </div>
         {merchant && step.kind !== "merchant" && step.kind !== "processing" && (
@@ -97,7 +97,7 @@ export default function KioskPage() {
       <Stepper step={step.kind} />
 
       {step.kind === "merchant" && (
-        <Panel>
+        <Panel tone="mist">
           {loadError ? (
             <ErrorNote message={loadError} onRetry={loadMerchants} />
           ) : !merchants ? (
@@ -129,15 +129,15 @@ export default function KioskPage() {
       )}
 
       {step.kind === "order" && (
-        <Panel>
-          <div role="tablist" aria-label="Order input" className="mb-4 grid grid-cols-2 rounded-xl border border-line bg-raised p-1 text-sm">
+        <Panel tone="paper">
+          <div role="tablist" aria-label="Order input" className="chip mb-4 grid grid-cols-2 rounded-full p-1 text-sm">
             {(["amount", "items"] as const).map((m) => (
               <button
                 key={m}
                 role="tab"
                 aria-selected={orderMode === m}
                 onClick={() => setOrderMode(m)}
-                className={cx("rounded-lg py-2 font-semibold", orderMode === m ? "bg-surface text-ink" : "text-muted")}
+                className={cx("rounded-full py-2 font-semibold", orderMode === m ? "bg-ink text-white" : "text-muted hover:text-ink")}
               >
                 {m === "amount" ? "Amount" : "Items"}
               </button>
@@ -380,7 +380,7 @@ function Summary({
     }
   };
   return (
-    <Panel className="space-y-4">
+    <Panel tone="lime" className="space-y-4">
       <div className="text-center">
         <div className="text-sm text-muted">Charge</div>
         <div className="tabular text-5xl font-semibold tracking-tight">{formatAmount(amount)}</div>
@@ -434,7 +434,7 @@ function PayScreen({
 
   return (
     <div className="space-y-4">
-      <Panel className="text-center">
+      <Panel tone="lime" className="text-center">
         <div className="text-sm text-muted">Amount due</div>
         <div className="tabular text-4xl font-semibold">{formatAmount(order.amount)}</div>
         <div className="mt-1 text-xs text-faint">
@@ -473,7 +473,7 @@ function PayScreen({
         )}
       </Panel>
 
-      <Panel>
+      <Panel tone="lavender">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold">Simulate tap</h2>
           <SimulatedBadge />
@@ -558,7 +558,7 @@ function Processing({
 
   if (error) {
     return (
-      <Panel className="space-y-3">
+      <Panel tone="pink" className="space-y-3">
         <h2 className="font-semibold">Tap was not processed</h2>
         <ErrorNote message={error.message} />
         <p className="text-xs text-muted">
@@ -579,7 +579,7 @@ function Processing({
     { label: "Awaiting confirmation", done: !!live?.settled },
   ];
   return (
-    <Panel className="space-y-4" aria-live="polite">
+    <Panel tone="mist" className="space-y-4" aria-live="polite">
       <div className="flex items-center gap-3">
         <Spinner className="size-5 text-brand" />
         <div>
@@ -619,7 +619,7 @@ function Receipt({
   const approved = result.decision === 1;
   return (
     <div className="space-y-4">
-      <Panel className={cx("text-center", approved ? "border-approve/40" : "border-decline/40")}>
+      <Panel tone={approved ? "lime" : "pink"} className="text-center">
         <div
           className={cx(
             "mx-auto grid size-20 animate-pop place-items-center rounded-full text-4xl",
@@ -644,7 +644,7 @@ function Receipt({
         </div>
       </Panel>
 
-      <Panel className="space-y-3 text-sm">
+      <Panel tone="paper" className="space-y-3 text-sm">
         <Row label="Card" value={formatSerial(serial)} mono />
         <Row label="Order" value={shortId(order.orderId, 12, 4)} mono />
         <Row label="Attempt" value={shortId(result.attemptId, 12, 4)} mono />
@@ -664,7 +664,7 @@ function Receipt({
         {!approved && <p className="text-xs text-muted">No tokens moved. A declined order is final; start a new order to retry.</p>}
       </Panel>
 
-      <Panel className="space-y-4">
+      <Panel tone="peach" className="space-y-4">
         <ScoreMeter scoreBps={result.scoreBps} />
         <RuleFlags flags={result.ruleFlags} />
         <SignalBars signals={result.topSignals} />

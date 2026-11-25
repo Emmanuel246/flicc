@@ -43,18 +43,18 @@ export default function MerchantPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Merchant</h1>
+          <h1 className="text-[28px] font-extrabold tracking-[-0.03em]">Merchant</h1>
           <MockBadge />
         </div>
         {merchants && merchants.length > 0 && (
-          <div role="tablist" aria-label="Merchant" className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1">
+          <div role="tablist" aria-label="Merchant" className="chip flex flex-wrap gap-1 rounded-full p-1">
             {merchants.map((m) => (
               <button
                 key={m.id}
                 role="tab"
                 aria-selected={m.id === id}
                 onClick={() => select(m.id)}
-                className={cx("rounded-lg px-3 py-1.5 text-sm font-medium", m.id === id ? "bg-raised text-ink" : "text-muted hover:text-ink")}
+                className={cx("rounded-full px-3.5 py-1.5 text-sm font-semibold", m.id === id ? "bg-ink text-white" : "text-muted hover:text-ink")}
               >
                 {m.id}
               </button>
@@ -101,7 +101,7 @@ function MerchantDetail({ id }: { id: string }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
       <div className="space-y-5">
-        <Panel>
+        <Panel tone="peach">
           <PanelTitle aside={summary && (summary.active ? <Badge tone="approve">Active</Badge> : <Badge tone="decline">Inactive</Badge>)}>
             {id}
           </PanelTitle>
@@ -127,7 +127,7 @@ function MerchantDetail({ id }: { id: string }) {
         </Panel>
       </div>
 
-      <Panel>
+      <Panel tone="paper">
         <PanelTitle
           aside={
             <div className="flex gap-1">

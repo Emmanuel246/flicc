@@ -41,6 +41,15 @@ export default function CardPage() {
 
   useEffect(() => {
     const m = loadMine();
+    // /card?serial=... (from the home search) opens that card directly.
+    const fromQuery = normalizeSerial(new URLSearchParams(window.location.search).get("serial") ?? "");
+    if (fromQuery) {
+      const next = [fromQuery, ...m.filter((x) => x !== fromQuery)];
+      setMine(next);
+      saveMine(next);
+      setSerial(fromQuery);
+      return;
+    }
     setMine(m);
     if (m[0]) setSerial(m[0]);
   }, []);
@@ -56,7 +65,7 @@ export default function CardPage() {
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">My card</h1>
+          <h1 className="text-[28px] font-extrabold tracking-[-0.03em]">My card</h1>
           <MockBadge />
         </div>
         {serial && (
@@ -70,14 +79,14 @@ export default function CardPage() {
         <CardView serial={serial} />
       ) : (
         <>
-          <div role="tablist" className="grid grid-cols-2 rounded-xl border border-line bg-surface p-1 text-sm">
+          <div role="tablist" className="chip grid grid-cols-2 rounded-full p-1 text-sm">
             {(["open", "issue"] as const).map((v) => (
               <button
                 key={v}
                 role="tab"
                 aria-selected={view === v}
                 onClick={() => setView(v)}
-                className={cx("rounded-lg py-2 font-semibold", view === v ? "bg-raised" : "text-muted")}
+                className={cx("rounded-full py-2 font-semibold", view === v ? "bg-ink text-white" : "text-muted hover:text-ink")}
               >
                 {v === "open" ? "Open a card" : "Issue a new card"}
               </button>
@@ -138,7 +147,7 @@ function SerialCapture({ onSerial, label }: { onSerial: (s: string) => void; lab
 
 function OpenCard({ mine, onOpen }: { mine: string[]; onOpen: (s: string) => void }) {
   return (
-    <Panel className="space-y-4">
+    <Panel tone="mist" className="space-y-4">
       <SerialCapture onSerial={onOpen} label="Open" />
       {mine.length > 0 && (
         <div>
@@ -193,7 +202,7 @@ function IssueCard({ onIssued }: { onIssued: (s: string) => void }) {
   };
 
   return (
-    <Panel className="space-y-5">
+    <Panel tone="lime" className="space-y-5">
       <section>
         <h3 className="mb-2 text-sm font-semibold">1. Card serial</h3>
         {serial ? (
@@ -318,7 +327,7 @@ function CardView({ serial }: { serial: string }) {
 
   if (error && !card) {
     return (
-      <Panel className="space-y-3">
+      <Panel tone="pink" className="space-y-3">
         <ErrorNote message={error.notFound ? `Card ${formatSerial(serial)} is not registered.` : error.message} onRetry={error.notFound ? undefined : load} />
       </Panel>
     );
@@ -340,7 +349,7 @@ function CardView({ serial }: { serial: string }) {
       )}
 
       <div className="grid gap-5 md:grid-cols-2">
-        <Panel>
+        <Panel tone="peach">
           <PanelTitle>Limits</PanelTitle>
           <div className="flex items-baseline justify-between text-sm">
             <span className="text-muted">Spent today (UTC)</span>
@@ -357,7 +366,7 @@ function CardView({ serial }: { serial: string }) {
         <FundingPanel card={card} onChanged={load} />
       </div>
 
-      <Panel>
+      <Panel tone="paper">
         <PanelTitle aside={<Button variant="ghost" size="sm" onClick={load}>Refresh</Button>}>History</PanelTitle>
         {history.length === 0 ? (
           <Empty>No payments yet.</Empty>
@@ -377,15 +386,19 @@ function CardSkin({ card }: { card: CardDetail }) {
   return (
     <div
       className={cx(
-        "relative aspect-[1.586] w-full max-w-sm overflow-hidden rounded-2xl p-5 text-white shadow-2xl shadow-black/40",
+        "relative aspect-[1.586] w-full max-w-sm overflow-hidden rounded-[22px] p-5 text-white shadow-[0_14px_32px_rgb(64_74_44/0.25)]",
         card.locked ? "grayscale" : "",
       )}
-      style={{ background: "linear-gradient(135deg, #5b7cf5 0%, #3b2f9e 55%, #12153a 100%)" }}
+      style={{
+        background:
+          "radial-gradient(120% 90% at 100% 0%, rgb(255 255 255 / 0.22) 0%, rgb(255 255 255 / 0) 55%), linear-gradient(160deg, #f2b705 0%, #e7b208 22%, #a8a422 50%, #6a8f33 76%, #3d7a3e 100%)",
+        border: "2px solid rgb(255 255 255 / 0.85)",
+      }}
     >
       <div className="absolute -top-16 -right-16 size-56 rounded-full bg-white/10" aria-hidden />
       <div className="relative flex h-full flex-col justify-between">
         <div className="flex items-start justify-between">
-          <span className="text-lg font-semibold tracking-tight">Flicc</span>
+          <span className="text-lg font-extrabold tracking-[-0.03em]">Flicc</span>
           <div className="flex gap-1.5">
             {card.fundingMode === "generated" && <span className="rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-semibold uppercase">Demo</span>}
             {card.locked && <span className="rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-semibold uppercase">Locked</span>}
@@ -393,7 +406,7 @@ function CardSkin({ card }: { card: CardDetail }) {
         </div>
         <div>
           <div className="text-xs text-white/70">Balance</div>
-          <div className="tabular text-3xl font-semibold">{formatAmount(card.balance)}</div>
+          <div className="tabular text-[34px] font-extrabold tracking-[-0.035em]">{formatAmount(card.balance)}</div>
           <div className="text-xs text-white/70">fUSDC</div>
         </div>
         <div className="flex items-end justify-between">
@@ -522,7 +535,7 @@ function FundingPanel({ card, onChanged }: { card: CardDetail; onChanged: () => 
   };
 
   return (
-    <Panel>
+    <Panel tone="lavender">
       <PanelTitle aside={linked ? <Badge tone="brand">Linked wallet</Badge> : <DemoBadge />}>Load money</PanelTitle>
 
       {linked ? (

@@ -28,7 +28,7 @@ export default function DashboardPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Network dashboard</h1>
+          <h1 className="text-[28px] font-extrabold tracking-[-0.03em]">Network dashboard</h1>
           <MockBadge />
         </div>
         <LiveIndicator />
@@ -39,7 +39,7 @@ export default function DashboardPage() {
       <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-5">
           <MoneyInTransit />
-          <Panel>
+          <Panel tone="lavender">
             <PanelTitle>Risk scores</PanelTitle>
             {loading && attempts.length === 0 ? (
               <Skeleton className="h-48" />
@@ -49,14 +49,14 @@ export default function DashboardPage() {
               <Empty>No scored attempts yet. Take a tap at the kiosk or run an attack below.</Empty>
             )}
           </Panel>
-          <Panel>
+          <Panel tone="peach">
             <PanelTitle aside={selected && <span className="font-mono text-xs text-faint">{selected.attemptId}</span>}>Why this decision</PanelTitle>
             {selected ? <Explanation a={selected} /> : <Empty>Select an attempt to see its risk signals.</Empty>}
           </Panel>
           <AttackSimulator onDone={refreshAll} />
         </div>
 
-        <Panel className="lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto">
+        <Panel tone="paper" className="lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto">
           <PanelTitle aside={<Button variant="ghost" size="sm" onClick={refreshAll}>Refresh</Button>}>Live feed</PanelTitle>
           {error && <ErrorNote message={error} onRetry={reload} />}
           {loading && attempts.length === 0 ? (
@@ -153,7 +153,7 @@ function MoneyInTransit() {
   }, [pending.length]);
 
   return (
-    <Panel>
+    <Panel tone="pink">
       <PanelTitle aside={pending.length > 0 && <Badge tone="warn">{pending.length} in flight</Badge>}>Money in transit</PanelTitle>
       <div className="grid grid-cols-3 gap-3">
         <Stat label="Pending amount" value={formatAmount(amount)} sub="fUSDC" tone={amount > 0 ? "warn" : undefined} />
@@ -264,7 +264,7 @@ function AttackSimulator({ onDone }: { onDone: () => void }) {
   const summary = useMemo(() => results[0], [results]);
 
   return (
-    <Panel>
+    <Panel tone="mist">
       <PanelTitle aside={<Badge tone="warn">Admin · via server proxy</Badge>}>Attack simulator</PanelTitle>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <label htmlFor="atk-card" className="text-xs text-muted">

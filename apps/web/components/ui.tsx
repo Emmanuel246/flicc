@@ -11,10 +11,10 @@ export function cx(...parts: (string | false | null | undefined)[]) {
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-brand text-brand-ink hover:bg-brand-strong hover:text-ink",
-  secondary: "bg-raised text-ink border border-line hover:border-brand/60",
-  ghost: "text-muted hover:text-ink hover:bg-raised",
-  danger: "bg-decline-bg text-decline border border-decline/40 hover:border-decline",
+  primary: "bg-ink text-white hover:bg-black shadow-[0_4px_14px_rgb(20_20_20/0.18)]",
+  secondary: "chip text-ink hover:bg-white",
+  ghost: "text-muted hover:text-ink hover:bg-white/70",
+  danger: "bg-decline-bg text-decline shadow-[0_0_0_2px_rgb(179_36_62/0.18)] hover:shadow-[0_0_0_2px_rgb(179_36_62/0.5)]",
 };
 
 export const Button = forwardRef<
@@ -27,7 +27,7 @@ export const Button = forwardRef<
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors",
+        "inline-flex items-center justify-center gap-2 rounded-full font-semibold tracking-[-0.01em] transition-[background,box-shadow,color]",
         "disabled:cursor-not-allowed disabled:opacity-50",
         size === "lg" && "h-14 px-6 text-base",
         size === "md" && "h-11 px-4 text-sm",
@@ -52,9 +52,11 @@ export function Spinner({ className }: { className?: string }) {
   );
 }
 
-export function Panel({ className, children, ...rest }: React.HTMLAttributes<HTMLElement>) {
+export type CardTone = "paper" | "pink" | "mist" | "lime" | "peach" | "lavender";
+
+export function Panel({ className, children, tone = "paper", ...rest }: React.HTMLAttributes<HTMLElement> & { tone?: CardTone }) {
   return (
-    <section className={cx("rounded-[var(--radius-card)] border border-line bg-surface p-4 sm:p-5", className)} {...rest}>
+    <section className={cx("card p-5 sm:p-6", `tone-${tone}`, className)} {...rest}>
       {children}
     </section>
   );
@@ -63,7 +65,7 @@ export function Panel({ className, children, ...rest }: React.HTMLAttributes<HTM
 export function PanelTitle({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold tracking-wide text-muted uppercase">{children}</h2>
+      <h2 className="text-[15px] font-extrabold tracking-[-0.02em] text-ink">{children}</h2>
       {aside}
     </div>
   );
@@ -71,12 +73,12 @@ export function PanelTitle({ children, aside }: { children: React.ReactNode; asi
 
 type Tone = "neutral" | "approve" | "decline" | "warn" | "info" | "brand";
 const tones: Record<Tone, string> = {
-  neutral: "bg-raised text-muted border-line",
-  approve: "bg-approve-bg text-approve border-approve/30",
-  decline: "bg-decline-bg text-decline border-decline/30",
-  warn: "bg-warn-bg text-warn border-warn/30",
-  info: "bg-info/10 text-info border-info/30",
-  brand: "bg-brand/10 text-brand border-brand/30",
+  neutral: "bg-white/80 text-muted border-black/5",
+  approve: "bg-approve-bg text-approve border-approve/15",
+  decline: "bg-decline-bg text-decline border-decline/15",
+  warn: "bg-warn-bg text-warn border-warn/15",
+  info: "bg-[#e6e5f5] text-info border-info/15",
+  brand: "bg-[#e9f0d8] text-brand border-brand/15",
 };
 
 export function Badge({ tone = "neutral", children, className, title }: { tone?: Tone; children: React.ReactNode; className?: string; title?: string }) {
@@ -84,7 +86,7 @@ export function Badge({ tone = "neutral", children, className, title }: { tone?:
     <span
       title={title}
       className={cx(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase",
+        "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-[-0.005em]",
         tones[tone],
         className,
       )}
@@ -129,15 +131,15 @@ export function LangToggle() {
   const { lang, setLang } = useAppState();
   return (
     <div className="flex items-center gap-2">
-      <div role="group" aria-label="Message language" className="inline-flex rounded-lg border border-line bg-raised p-0.5 text-xs">
+      <div role="group" aria-label="Message language" className="chip inline-flex rounded-full p-0.5 text-xs">
         {(["en", "pidgin"] as const).map((l) => (
           <button
             key={l}
             onClick={() => setLang(l)}
             aria-pressed={lang === l}
             className={cx(
-              "rounded-md px-2.5 py-1 font-semibold transition-colors",
-              lang === l ? "bg-brand text-brand-ink" : "text-muted hover:text-ink",
+              "rounded-full px-3 py-1 font-semibold transition-colors",
+              lang === l ? "bg-ink text-white" : "text-muted hover:text-ink",
             )}
           >
             {l === "en" ? "EN" : "Pidgin"}
@@ -156,7 +158,7 @@ export function LangToggle() {
 export function ExplorerLink({ url, label = "View on Explorer" }: { url: string | null | undefined; label?: string }) {
   if (!url) return null;
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-brand underline-offset-4 hover:underline">
+    <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-strong underline-offset-4 hover:underline">
       {label}
       <svg aria-hidden viewBox="0 0 20 20" className="size-3.5" fill="currentColor">
         <path d="M11 3h6v6h-2V6.4l-6.3 6.3-1.4-1.4L13.6 5H11V3zM5 5h4v2H5v8h8v-4h2v6H3V5h2z" />
@@ -167,11 +169,11 @@ export function ExplorerLink({ url, label = "View on Explorer" }: { url: string 
 
 export function Stat({ label, value, sub, tone }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "approve" | "decline" | "warn" }) {
   return (
-    <div className="rounded-xl border border-line bg-raised/60 p-3">
-      <div className="text-xs text-muted">{label}</div>
+    <div className="ring-soft rounded-2xl bg-white/75 p-3.5">
+      <div className="text-xs font-medium text-muted">{label}</div>
       <div
         className={cx(
-          "tabular mt-1 text-xl font-semibold",
+          "tabular mt-1 text-[22px] font-extrabold tracking-[-0.03em]",
           tone === "approve" && "text-approve",
           tone === "decline" && "text-decline",
           tone === "warn" && "text-warn",
@@ -186,7 +188,7 @@ export function Stat({ label, value, sub, tone }: { label: string; value: React.
 
 export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex items-start justify-between gap-3 rounded-xl border border-decline/40 bg-decline-bg p-3 text-sm text-decline">
+    <div role="alert" className="flex items-start justify-between gap-3 rounded-2xl bg-decline-bg p-3 text-sm text-decline shadow-[0_0_0_2px_rgb(179_36_62/0.12)]">
       <span>{message}</span>
       {onRetry && (
         <button onClick={onRetry} className="shrink-0 font-semibold underline underline-offset-4">
@@ -198,11 +200,11 @@ export function ErrorNote({ message, onRetry }: { message: string; onRetry?: () 
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">{children}</div>;
+  return <div className="rounded-2xl border border-dashed border-black/10 bg-white/40 p-6 text-center text-sm text-muted">{children}</div>;
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx("animate-pulse rounded-lg bg-raised", className)} />;
+  return <div className={cx("animate-pulse rounded-2xl bg-white/60", className)} />;
 }
 
 export function NavLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
@@ -211,8 +213,8 @@ export function NavLink({ href, active, children }: { href: string; active: bool
       href={href}
       aria-current={active ? "page" : undefined}
       className={cx(
-        "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-        active ? "bg-raised text-ink" : "text-muted hover:text-ink",
+        "rounded-full px-3.5 py-1.5 text-sm font-semibold tracking-[-0.01em] transition-colors",
+        active ? "bg-ink text-white" : "text-muted hover:text-ink hover:bg-white/70",
       )}
     >
       {children}
