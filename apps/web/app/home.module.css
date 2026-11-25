@@ -69,8 +69,8 @@
 /* Two-column grid pinned to the bottom; the tilted NFC label sits in the
    open space above it and never overlaps a link. */
 .connect { display: flex; flex-direction: column; padding-right: calc(var(--u) * 20); padding-bottom: calc(var(--u) * 18); }
+.chipFloat { margin-top: auto; }
 .chips {
-  margin-top: auto;
   display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 9) calc(var(--u) * 10);
   position: relative; z-index: 2;
 }
@@ -86,7 +86,7 @@ a.chipItem:hover { background: #fff; box-shadow: 0 0 0 3px rgb(0 0 0 / 0.09); tr
 .chipItem svg.ext { width: calc(var(--u) * 14); height: calc(var(--u) * 14); margin-left: auto; color: #77746f; }
 .chipWide svg.ext { margin-left: 0; }
 .chipFloat {
-  position: absolute; right: calc(var(--u) * 22); bottom: calc(var(--u) * 222); rotate: -12deg; z-index: 3;
+  align-self: center; margin-bottom: calc(var(--u) * 12); z-index: 3;
   box-shadow: 0 0 0 calc(var(--u) * 3.2) rgb(0 0 0 / 0.052), 0 calc(var(--u) * 8) calc(var(--u) * 18) rgb(24 30 45 / 0.08);
   pointer-events: none;
 }
@@ -289,7 +289,7 @@ a.chipItem:hover { background: #fff; box-shadow: 0 0 0 3px rgb(0 0 0 / 0.09); tr
   .connect { order: 5; padding: 24px 16px 16px; min-height: 0; }
   .connect .h2 { font-size: 26px; }
   .connect .sub { font-size: 15px; }
-  .chipFloat { position: static; align-self: flex-start; rotate: -4deg; margin: 22px 0 18px 4px; height: 40px; font-size: 14px; }
+  .chipFloat { margin: 22px 0 10px; height: 40px; font-size: 14px; }
   .chips { margin-top: 0; gap: 8px; }
   .chipItem { height: 46px; font-size: 15px; padding: 0 14px; gap: 8px; }
   .chipItem svg { width: 20px; height: 20px; }
