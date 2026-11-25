@@ -38,3 +38,13 @@
 | **Backend** | Latency Benchmark & Topup Scripts | **IMPLEMENTED** | `scripts/testing/latency.js` (30 taps, p50/p95/mean), `scripts/demo/topup.js` |
 | **Backend** | Master 10-Scenario Test Suite | **VERIFIED** | `apps/api/tests/api.test.js` passes all 10 master scenarios 100% |
 | **Backend** | API Documentation | **IMPLEMENTED** | Comprehensive REST & WS docs in `docs/API.md` |
+| **Frontend** | Next shell, tokens, four routes | **IMPLEMENTED** | `apps/web` (Next 15, Tailwind 4); `/kiosk`, `/merchant`, `/dashboard`, `/card` load at 375 px width |
+| **Frontend** | API + WS clients with zod validation | **IMPLEMENTED** | `apps/web/lib/api.ts`, `apps/web/lib/feed.tsx`; WS auto-reconnects with backoff |
+| **Frontend** | Kiosk flow on mock API | **VERIFIED (mock)** | Order → simulated tap → approved receipt run in browser against `CHAIN_MODE=mock`; one `/tap` per tap confirmed in API log |
+| **Frontend** | Web NFC mode | **IMPLEMENTED, NOT DEVICE-TESTED** | `NDEFReader` scan, serial normalized to 14 hex; needs Chrome on Android over HTTPS |
+| **Frontend** | Dashboard (feed, counters, scatter, bars, transit meter) | **VERIFIED (mock)** | Live WS events received from external taps; threshold line at 8,000 |
+| **Frontend** | Merchant view | **VERIFIED (mock)** | Summary, transactions, CSV export; Explorer links shown only when the API returns them |
+| **Frontend** | Cardholder app (`/card`) | **PARTIAL** | Generated-mode deposit, lock/unlock, faucet and `card.funded` arrival verified on mock; linked-wallet signing implemented but blocked on API returning a real serialized tx |
+| **Frontend** | Server-side demo proxy | **VERIFIED (mock)** | `app/api/admin/[...path]`: allow-list, body validation, server-only `DEMO_ADMIN_TOKEN` |
+| **Frontend** | Fee-payer spike page | **IMPLEMENTED, NOT DEVICE-TESTED** | `/spike`; Phantom/Solflare result not yet recorded |
+| **Frontend** | Real-mode (devnet) run | **NOT RUN** | Waiting on devnet deployment |
