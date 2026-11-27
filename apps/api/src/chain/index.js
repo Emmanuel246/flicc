@@ -1,10 +1,18 @@
 const config = require("../config");
 const mockClient = require("./mock-client");
-const realClient = require("./real-client");
+
+let realClient = null;
+
+function getRealClient() {
+  if (!realClient) {
+    realClient = require("./real-client");
+  }
+  return realClient;
+}
 
 function getChainClient() {
   if (config.CHAIN_MODE === "real") {
-    return realClient;
+    return getRealClient();
   }
   return mockClient;
 }
@@ -12,5 +20,7 @@ function getChainClient() {
 module.exports = {
   getChainClient,
   mockClient,
-  realClient
+  get realClient() {
+    return getRealClient();
+  }
 };

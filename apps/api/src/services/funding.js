@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const { Keypair, PublicKey } = require("@solana/web3.js");
 const config = require("../config");
+const { getAssociatedTokenAddressSync } = require("@solana/spl-token");
 
 class FundingService {
   constructor() {
@@ -20,12 +21,15 @@ class FundingService {
   getFundingDetails(serial) {
     const keypair = this.deriveFundingKeypair(serial);
     const address = keypair.publicKey.toBase58();
+    const mint = new PublicKey(config.MINT_ADDRESS);
+    const owner = new PublicKey(address);
+    const tokenAccount = getAssociatedTokenAddressSync(mint, owner);
     return {
       fundingMode: "generated",
       address,
-      tokenAccount: `TokenAcc_${address.slice(0, 8)}`,
+      tokenAccount: tokenAccount.toBase58(),
       mint: config.MINT_ADDRESS,
-      label: "DEMO"
+      label: config.CHAIN_MODE === "real" ? "REAL DEVNET CUSTODIAL" : "DEMO"
     };
   }
 

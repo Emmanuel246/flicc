@@ -9,6 +9,7 @@ const {
   CardStatusRequestSchema,
   SubmitTxRequestSchema
 } = require("@flicc/shared");
+const config = require("../config");
 
 const router = express.Router();
 
@@ -137,13 +138,19 @@ router.post("/cards/:serial/deposit", async (req, res, next) => {
       fundingMode
     });
 
+    const explorerUrl =
+      config.CHAIN_MODE === "real" && depResult.signature
+        ? `https://explorer.solana.com/tx/${depResult.signature}?cluster=devnet`
+        : null;
+
     res.json({
       serial,
       amount,
       signature: depResult.signature,
       newBalance: depResult.newBalance,
       fundingMode: "generated",
-      mode: "DEMO"
+      mode: config.CHAIN_MODE,
+      explorerUrl
     });
   } catch (err) {
     if (err.name === "ZodError") {

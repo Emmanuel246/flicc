@@ -8,7 +8,7 @@ pub mod state;
 use instructions::*;
 
 // TODO: replace with the real program ID after first `anchor deploy`
-declare_id!("Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS");
+declare_id!("4bzn5Qn7u5MzMxShxWTqRdRxxtR2U2zmFHk34Gk9Fxnh");
 
 #[program]
 pub mod flicc {

@@ -97,13 +97,24 @@ router.post(
       const mintAmount = Math.min(amount || 1000000000, config.FAUCET_MAX_AMOUNT);
 
       // In real mode issuer keypair mints fUSDC; in mock mode emits confirmed tx
-      const signature = `faucet_tx_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+      let signature;
+      if (config.CHAIN_MODE === "real") {
+        const chainClient = getChainClient();
+        if (!chainClient.ensureOwnerFunding) {
+          throw new Error("Real-chain faucet is unavailable.");
+        }
+        const funding = await chainClient.ensureOwnerFunding(address, mintAmount);
+        signature = funding.mintSignature;
+      } else {
+        signature = `faucet_tx_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+      }
 
       res.json({
         address,
         amount: mintAmount,
         signature,
-        status: "confirmed"
+        status: "confirmed",
+        mode: config.CHAIN_MODE
       });
     } catch (err) {
       if (err.name === "ZodError") {

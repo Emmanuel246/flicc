@@ -1,5 +1,5 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
+use anchor_spl::token::{transfer_checked, Mint, Token, TokenAccount, TransferChecked};
 
 use crate::errors::FliccError;
 use crate::events::PayEvent;
@@ -43,8 +43,6 @@ pub struct Pay<'info> {
         mut,
         seeds = [b"vault"],
         bump = config.vault_bump,
-        token::mint = mint,
-        token::authority = vault,
     )]
     pub vault: Account<'info, TokenAccount>,
 
@@ -52,7 +50,8 @@ pub struct Pay<'info> {
     #[account(
         mut,
         constraint = merchant_token_account.key() == merchant.token_account
-            @ FliccError::InvalidMerchantId,
+            @ FliccError::InvalidMerchantTokenAccount,
+        constraint = merchant_token_account.mint == config.mint @ FliccError::InvalidMint,
     )]
     pub merchant_token_account: Account<'info, TokenAccount>,
 
@@ -83,7 +82,7 @@ pub fn handler(
     // Capture values needed for the event (before any moves)
     let serial = card.serial;
     let mid = merchant.id.clone();
-    let merchant_key = ctx.accounts.merchant.key();
+    let merchant_key = merchant.key();
 
     // -----------------------------------------------------------------------
     // Check 2: order_id > card.last_order_id  →  code 7 (NO state written)
@@ -231,21 +230,22 @@ pub fn handler(
     // =======================================================================
     // APPROVE — PDA-signed transfer: vault → merchant token account
     // =======================================================================
-    let vault_bump = config.vault_bump;
-    let seeds: &[&[u8]] = &[b"vault", &[vault_bump]];
-    let signer_seeds = &[seeds];
-
-    token::transfer(
+    let bump = [config.vault_bump];
+    let seeds: &[&[u8]] = &[b"vault", &bump];
+    let signer = &[seeds];
+    transfer_checked(
         CpiContext::new_with_signer(
             ctx.accounts.token_program.to_account_info(),
-            Transfer {
+            TransferChecked {
                 from: ctx.accounts.vault.to_account_info(),
+                mint: ctx.accounts.mint.to_account_info(),
                 to: ctx.accounts.merchant_token_account.to_account_info(),
                 authority: ctx.accounts.vault.to_account_info(),
             },
-            signer_seeds,
+            signer,
         ),
         amount,
+        ctx.accounts.mint.decimals,
     )?;
 
     // Update card state (only approvals update last_merchant and last_ts)

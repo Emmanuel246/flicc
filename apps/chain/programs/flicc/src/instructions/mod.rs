@@ -7,11 +7,21 @@ pub mod set_card_status;
 pub mod pay;
 pub mod withdraw;
 
-pub use init_config::InitConfig;
-pub use register_merchant::RegisterMerchant;
-pub use set_merchant_active::SetMerchantActive;
-pub use register_card::RegisterCard;
-pub use deposit::Deposit;
-pub use set_card_status::SetCardStatus;
-pub use pay::Pay;
-pub use withdraw::Withdraw;
+// Glob re-exports so Anchor's generated `__client_accounts_*` / `__cpi_client_accounts_*`
+// modules are visible at the crate root (required by `#[program]` in Anchor 0.30).
+#[allow(ambiguous_glob_reexports)]
+pub use init_config::*;
+#[allow(ambiguous_glob_reexports)]
+pub use register_merchant::*;
+#[allow(ambiguous_glob_reexports)]
+pub use set_merchant_active::*;
+#[allow(ambiguous_glob_reexports)]
+pub use register_card::*;
+#[allow(ambiguous_glob_reexports)]
+pub use deposit::*;
+#[allow(ambiguous_glob_reexports)]
+pub use set_card_status::*;
+#[allow(ambiguous_glob_reexports)]
+pub use pay::*;
+#[allow(ambiguous_glob_reexports)]
+pub use withdraw::*;

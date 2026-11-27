@@ -1,8 +1,8 @@
-
 {
   "name": "flicc",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@9.15.9",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -12,10 +12,14 @@
     "test:chain": "node apps/chain/tests/pay-scenarios.spec.js",
     "test:api": "node apps/api/tests/api.test.js",
     "test:fraud": "node apps/fraud-checker/tests/index.test.js",
-    "test:all": "node apps/chain/tests/pay-scenarios.spec.js && node apps/api/tests/api.test.js && node apps/fraud-checker/tests/index.test.js"
+    "test:all": "node apps/chain/tests/pay-scenarios.spec.js && node apps/api/tests/api.test.js && node apps/fraud-checker/tests/index.test.js",
+    "deploy:devnet": "wsl.exe -d Ubuntu-20.04 -- bash scripts/deploy-devnet.sh",
+    "db:start": "docker compose up -d mongo",
+    "db:stop": "docker compose stop mongo",
+    "db:logs": "docker compose logs -f mongo"
   },
   "devDependencies": {
-    "chai": "^4.3.0",
+    "chai": "^4.0.0",
     "mocha": "^10.0.0"
   },
   "dependencies": {

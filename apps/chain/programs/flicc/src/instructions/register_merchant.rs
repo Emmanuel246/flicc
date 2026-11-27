@@ -10,11 +10,7 @@ pub struct RegisterMerchant<'info> {
     #[account(mut)]
     pub issuer: Signer<'info>,
 
-    #[account(
-        seeds = [b"config"],
-        bump = config.bump,
-        has_one = issuer,
-    )]
+    #[account(seeds = [b"config"], bump = config.bump, has_one = issuer)]
     pub config: Account<'info, Config>,
 
     #[account(
@@ -26,10 +22,8 @@ pub struct RegisterMerchant<'info> {
     )]
     pub merchant: Account<'info, Merchant>,
 
-    /// The merchant's token account; must be of the config mint.
     #[account(
-        constraint = merchant_token_account.mint == config.mint
-            @ FliccError::InvalidMerchantId,
+        constraint = merchant_token_account.mint == config.mint @ FliccError::InvalidMint,
     )]
     pub merchant_token_account: Account<'info, TokenAccount>,
 
@@ -37,7 +31,6 @@ pub struct RegisterMerchant<'info> {
 }
 
 pub fn handler(ctx: Context<RegisterMerchant>, merchant_id: String) -> Result<()> {
-    // Validate slug: 3–32 bytes, [a-z0-9-]
     require!(
         merchant_id.len() >= 3 && merchant_id.len() <= 32,
         FliccError::InvalidMerchantId

@@ -1,7 +1,60 @@
-const { Connection, Keypair, PublicKey } = require("@solana/web3.js");
-const { Program, AnchorProvider, Wallet } = require("@coral-xyz/anchor");
+const crypto = require("crypto");
+const {
+  Connection,
+  Keypair,
+  PublicKey,
+  SystemProgram,
+  SYSVAR_RENT_PUBKEY,
+  Transaction,
+  TransactionInstruction
+} = require("@solana/web3.js");
+const {
+  getOrCreateAssociatedTokenAccount,
+  mintTo,
+  getAssociatedTokenAddressSync,
+  ASSOCIATED_TOKEN_PROGRAM_ID
+} = require("@solana/spl-token");
 const config = require("../config");
-const { idl } = require("@flicc/shared");
+
+const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+const SYSTEM_PROGRAM_ID = SystemProgram.programId;
+const DISCRIMINATOR_CACHE = new Map();
+
+function discriminator(name) {
+  if (!DISCRIMINATOR_CACHE.has(name)) {
+    DISCRIMINATOR_CACHE.set(
+      name,
+      crypto.createHash("sha256").update(`global:${name}`).digest().subarray(0, 8)
+    );
+  }
+  return DISCRIMINATOR_CACHE.get(name);
+}
+
+function encodeU16(value) {
+  const out = Buffer.alloc(2);
+  out.writeUInt16LE(Number(value), 0);
+  return out;
+}
+
+function encodeU64(value) {
+  const out = Buffer.alloc(8);
+  out.writeBigUInt64LE(BigInt(value), 0);
+  return out;
+}
+
+function encodeI64(value) {
+  const out = Buffer.alloc(8);
+  out.writeBigInt64LE(BigInt(value), 0);
+  return out;
+}
+
+function numberFromU64(buffer, offset) {
+  return Number(buffer.readBigUInt64LE(offset));
+}
+
+function numberFromI64(buffer, offset) {
+  return Number(buffer.readBigInt64LE(offset));
+}
 
 class RealChainClient {
   constructor() {
@@ -11,22 +64,15 @@ class RealChainClient {
     this.connection = null;
     this.cachedBlockhash = null;
     this.blockhashExpiresAt = 0;
-    this.program = null;
-    this.provider = null;
     this.programId = new PublicKey(config.PROGRAM_ID);
+    this.mint = new PublicKey(config.MINT_ADDRESS);
     this.issuerKeypair = null;
   }
 
   ensureInitialized() {
-    if (this.program) return;
+    if (this.connection) return;
     this.connection = new Connection(this.currentRpcUrl, "confirmed");
     this.issuerKeypair = this.loadIssuerKeypair();
-    this.provider = new AnchorProvider(
-      this.connection,
-      new Wallet(this.issuerKeypair),
-      { commitment: "confirmed", preflightCommitment: "confirmed" }
-    );
-    this.program = new Program(idl, this.provider);
   }
 
   loadIssuerKeypair() {
@@ -34,11 +80,18 @@ class RealChainClient {
       return Keypair.generate();
     }
     try {
-      const secret = JSON.parse(config.ISSUER_KEYPAIR);
-      return Keypair.fromSecretKey(Uint8Array.from(secret));
+      return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(config.ISSUER_KEYPAIR)));
     } catch {
       return Keypair.generate();
     }
+  }
+
+  deriveFundingKeypair(serial) {
+    const seed = crypto
+      .createHmac("sha256", Buffer.from(config.FUNDING_MASTER_SEED, "hex"))
+      .update(serial.toLowerCase())
+      .digest();
+    return Keypair.fromSeed(seed);
   }
 
   async getLatestBlockhash() {
@@ -79,26 +132,63 @@ class RealChainClient {
   }
 
   findCardPDA(serialHex) {
-    const serialBytes = Buffer.from(serialHex, "hex");
-    return PublicKey.findProgramAddressSync([Buffer.from("card"), serialBytes], this.programId)[0];
+    return PublicKey.findProgramAddressSync(
+      [Buffer.from("card"), Buffer.from(serialHex, "hex")],
+      this.programId
+    )[0];
+  }
+
+  async sendInstruction(keys, data, extraSigners = []) {
+    this.ensureInitialized();
+    const instruction = new TransactionInstruction({
+      keys,
+      programId: this.programId,
+      data
+    });
+    const transaction = new Transaction().add(instruction);
+    transaction.feePayer = this.issuerKeypair.publicKey;
+    transaction.recentBlockhash = await this.getLatestBlockhash();
+    transaction.sign(this.issuerKeypair, ...extraSigners);
+    const signature = await this.connection.sendRawTransaction(transaction.serialize(), {
+      skipPreflight: false,
+      preflightCommitment: "confirmed"
+    });
+    await this.connection.confirmTransaction(signature, "confirmed");
+    return signature;
+  }
+
+  async getConfig() {
+    this.ensureInitialized();
+    const accountInfo = await this.connection.getAccountInfo(this.findConfigPDA(), "confirmed");
+    if (!accountInfo) return null;
+    const data = accountInfo.data;
+    return {
+      issuer: new PublicKey(data.subarray(8, 40)).toBase58(),
+      mint: new PublicKey(data.subarray(40, 72)).toBase58(),
+      riskThresholdBps: data.readUInt16LE(72),
+      velocityWindowSecs: numberFromI64(data, 74),
+      bump: data[82],
+      vaultBump: data[83]
+    };
   }
 
   async getCard(serial) {
     this.ensureInitialized();
     try {
-      const cardPda = this.findCardPDA(serial);
-      const cardAccount = await this.program.account.card.fetch(cardPda);
+      const accountInfo = await this.connection.getAccountInfo(this.findCardPDA(serial), "confirmed");
+      if (!accountInfo) return null;
+      const data = accountInfo.data;
       return {
         serial,
-        owner: cardAccount.owner.toBase58(),
-        status: cardAccount.status,
-        balance: cardAccount.balance.toNumber(),
-        dailyLimit: cardAccount.dailyLimit.toNumber(),
-        spentToday: cardAccount.spentToday.toNumber(),
-        dayIndex: cardAccount.dayIndex.toNumber(),
-        lastMerchant: cardAccount.lastMerchant.toBase58(),
-        lastTs: cardAccount.lastTs.toNumber(),
-        lastOrderId: cardAccount.lastOrderId.toNumber()
+        owner: new PublicKey(data.subarray(15, 47)).toBase58(),
+        status: data[47],
+        balance: numberFromU64(data, 48),
+        dailyLimit: numberFromU64(data, 56),
+        spentToday: numberFromU64(data, 64),
+        dayIndex: numberFromI64(data, 72),
+        lastMerchant: new PublicKey(data.subarray(80, 112)).toBase58(),
+        lastTs: numberFromI64(data, 112),
+        lastOrderId: numberFromU64(data, 120)
       };
     } catch {
       return null;
@@ -108,31 +198,147 @@ class RealChainClient {
   async getMerchant(id) {
     this.ensureInitialized();
     try {
-      const merchantPda = this.findMerchantPDA(id);
-      const merchantAccount = await this.program.account.merchant.fetch(merchantPda);
+      const accountInfo = await this.connection.getAccountInfo(this.findMerchantPDA(id), "confirmed");
+      if (!accountInfo) return null;
+      const data = accountInfo.data;
+      const idLength = data.readUInt32LE(8);
+      const idStart = 12;
+      const tokenAccountOffset = idStart + idLength;
+      const activeOffset = tokenAccountOffset + 32;
+      const settledOffset = activeOffset + 1;
       return {
-        id,
-        tokenAccount: merchantAccount.tokenAccount.toBase58(),
-        active: merchantAccount.active,
-        settledTotal: merchantAccount.settledTotal.toNumber()
+        id: data.subarray(idStart, idStart + idLength).toString("utf8"),
+        tokenAccount: new PublicKey(data.subarray(tokenAccountOffset, tokenAccountOffset + 32)).toBase58(),
+        active: data[activeOffset] === 1,
+        settledTotal: numberFromU64(data, settledOffset)
       };
     } catch {
       return null;
     }
   }
 
+  async listMerchants() {
+    this.ensureInitialized();
+    const accounts = await this.connection.getProgramAccounts(this.programId, {
+      commitment: "confirmed",
+      encoding: "base64"
+    });
+    const merchants = [];
+    for (const { account } of accounts) {
+      const data = Buffer.isBuffer(account.data) ? account.data : Buffer.from(account.data[0], "base64");
+      if (data.length < 56) continue;
+      try {
+        const idLength = data.readUInt32LE(8);
+        if (idLength < 3 || idLength > 32 || 12 + idLength + 42 > data.length) continue;
+        const idStart = 12;
+        const id = data.subarray(idStart, idStart + idLength).toString("utf8");
+        const tokenAccountOffset = idStart + idLength;
+        const activeOffset = tokenAccountOffset + 32;
+        const settledOffset = activeOffset + 1;
+        merchants.push({
+          id,
+          tokenAccount: new PublicKey(data.subarray(tokenAccountOffset, tokenAccountOffset + 32)).toBase58(),
+          active: data[activeOffset] === 1,
+          settledTotal: numberFromU64(data, settledOffset)
+        });
+      } catch {}
+    }
+    return merchants;
+  }
+
+  async registerMerchant({ id, tokenAccount }) {
+    this.ensureInitialized();
+    const configPda = this.findConfigPDA();
+    const merchantPda = this.findMerchantPDA(id);
+    const idBytes = Buffer.from(id, "utf8");
+    const data = Buffer.concat([
+      discriminator("register_merchant"),
+      Buffer.from([idBytes.length & 255, (idBytes.length >> 8) & 255, (idBytes.length >> 16) & 255, (idBytes.length >> 24) & 255]),
+      idBytes
+    ]);
+    const signature = await this.sendInstruction([
+      { pubkey: this.issuerKeypair.publicKey, isSigner: true, isWritable: true },
+      { pubkey: configPda, isSigner: false, isWritable: false },
+      { pubkey: merchantPda, isSigner: false, isWritable: true },
+      { pubkey: new PublicKey(tokenAccount), isSigner: false, isWritable: false },
+      { pubkey: SYSTEM_PROGRAM_ID, isSigner: false, isWritable: false }
+    ], data);
+    return this.getMerchant(id);
+  }
+
   async setMerchantActive(id, active) {
     this.ensureInitialized();
     const merchantPda = this.findMerchantPDA(id);
-    const tx = await this.program.methods
-      .setMerchantActive(Boolean(active))
-      .accounts({
-        merchant: merchantPda,
-        issuer: this.issuerKeypair.publicKey
-      })
-      .signers([this.issuerKeypair])
-      .rpc();
-    return { id, active, signature: tx };
+    const data = Buffer.concat([discriminator("set_merchant_active"), Buffer.from([active ? 1 : 0])]);
+    const signature = await this.sendInstruction([
+      { pubkey: this.issuerKeypair.publicKey, isSigner: true, isWritable: false },
+      { pubkey: this.findConfigPDA(), isSigner: false, isWritable: false },
+      { pubkey: merchantPda, isSigner: false, isWritable: true }
+    ], data);
+    return { id, active: Boolean(active), signature };
+  }
+
+  async registerCard({ serial, owner, dailyLimit }) {
+    this.ensureInitialized();
+    const existing = await this.getCard(serial);
+    if (existing) {
+      await this.ensureOwnerFunding(owner, 0);
+      return existing;
+    }
+    await this.ensureOwnerFunding(owner, 0);
+    const serialBytes = Buffer.from(serial, "hex");
+    if (serialBytes.length !== 7) throw new Error("Card serial must be exactly 7 bytes / 14 hex characters");
+    const cardPda = this.findCardPDA(serial);
+    const data = Buffer.concat([
+      discriminator("register_card"),
+      serialBytes,
+      new PublicKey(owner).toBytes(),
+      encodeU64(dailyLimit)
+    ]);
+    const signature = await this.sendInstruction([
+      { pubkey: this.issuerKeypair.publicKey, isSigner: true, isWritable: true },
+      { pubkey: this.findConfigPDA(), isSigner: false, isWritable: false },
+      { pubkey: cardPda, isSigner: false, isWritable: true },
+      { pubkey: SYSTEM_PROGRAM_ID, isSigner: false, isWritable: false }
+    ], data);
+    return this.getCard(serial);
+  }
+
+  async setCardStatus({ serial, status }) {
+    this.ensureInitialized();
+    const card = await this.getCard(serial);
+    if (!card) throw new Error(`Card ${serial} not found`);
+    const owner = this.deriveFundingKeypair(serial);
+    const data = Buffer.concat([discriminator("set_card_status"), Buffer.from([status ? 1 : 0])]);
+    const signature = await this.sendInstruction([
+      { pubkey: owner.publicKey, isSigner: true, isWritable: false },
+      { pubkey: this.findCardPDA(serial), isSigner: false, isWritable: true }
+    ], data, [owner]);
+    return { signature, confirmed: true, status: status ? 1 : 0 };
+  }
+
+  async deposit({ serial, amount }) {
+    this.ensureInitialized();
+    const card = await this.getCard(serial);
+    if (!card) throw new Error(`Card ${serial} not found`);
+    const owner = this.deriveFundingKeypair(serial);
+    const funding = await this.ensureOwnerFunding(owner.publicKey.toBase58(), amount);
+
+    const data = Buffer.concat([discriminator("deposit"), encodeU64(amount)]);
+    const signature = await this.sendInstruction([
+      { pubkey: owner.publicKey, isSigner: true, isWritable: false },
+      { pubkey: this.issuerKeypair.publicKey, isSigner: true, isWritable: true },
+      { pubkey: this.findConfigPDA(), isSigner: false, isWritable: false },
+      { pubkey: this.findCardPDA(serial), isSigner: false, isWritable: true },
+      { pubkey: new PublicKey(funding.tokenAccount), isSigner: false, isWritable: true },
+      { pubkey: this.findVaultPDA(), isSigner: false, isWritable: true },
+      { pubkey: this.mint, isSigner: false, isWritable: false },
+      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: SYSTEM_PROGRAM_ID, isSigner: false, isWritable: false }
+    ], data, [owner]);
+
+    const updated = await this.getCard(serial);
+    return { signature, confirmed: true, newBalance: updated ? updated.balance : null };
   }
 
   async pay({ serial, merchantId, orderId, amount, riskScoreBps }) {
@@ -140,50 +346,142 @@ class RealChainClient {
     const startTime = Date.now();
     const cardPda = this.findCardPDA(serial);
     const merchantPda = this.findMerchantPDA(merchantId);
-    const configPda = this.findConfigPDA();
-    const vaultPda = this.findVaultPDA();
+    const oldCard = await this.getCard(serial);
+    const oldMerchant = await this.getMerchant(merchantId);
+    if (!oldCard) throw new Error(`Card ${serial} not found`);
+    if (!oldMerchant) throw new Error(`Merchant ${merchantId} not found`);
 
-    const merchantAccount = await this.program.account.merchant.fetch(merchantPda);
+    const data = Buffer.concat([
+      discriminator("pay"),
+      encodeU64(orderId),
+      encodeU64(amount),
+      encodeU16(riskScoreBps)
+    ]);
 
-    const tx = await this.program.methods
-      .pay(
-        new (require("@coral-xyz/anchor").BN)(orderId),
-        new (require("@coral-xyz/anchor").BN)(amount),
-        riskScoreBps
-      )
-      .accounts({
-        config: configPda,
-        card: cardPda,
-        merchant: merchantPda,
-        merchantTokenAccount: merchantAccount.tokenAccount,
-        vaultTokenAccount: vaultPda,
-        issuer: this.issuerKeypair.publicKey
-      })
-      .signers([this.issuerKeypair])
-      .rpc();
+    const signature = await this.sendInstruction([
+      { pubkey: this.issuerKeypair.publicKey, isSigner: true, isWritable: true },
+      { pubkey: this.findConfigPDA(), isSigner: false, isWritable: false },
+      { pubkey: cardPda, isSigner: false, isWritable: true },
+      { pubkey: merchantPda, isSigner: false, isWritable: true },
+      { pubkey: this.findVaultPDA(), isSigner: false, isWritable: true },
+      { pubkey: new PublicKey(oldMerchant.tokenAccount), isSigner: false, isWritable: true },
+      { pubkey: this.mint, isSigner: false, isWritable: false },
+      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false }
+    ], data);
 
-    const confirmMs = Date.now() - startTime;
-    const card = await this.getCard(serial);
-    const merchant = await this.getMerchant(merchantId);
+    const newCard = await this.getCard(serial);
+    const newMerchant = await this.getMerchant(merchantId);
+
+    let decision = 1;
+    let reasonCode = 0;
+
+    if (orderId <= oldCard.lastOrderId) {
+      decision = 0;
+      reasonCode = 7;
+    } else if (oldCard.status !== 0) {
+      decision = 0;
+      reasonCode = 1;
+    } else if (!oldMerchant.active) {
+      decision = 0;
+      reasonCode = 6;
+    } else if (oldCard.balance < amount) {
+      decision = 0;
+      reasonCode = 2;
+    } else {
+      const currentDay = Math.floor(Date.now() / 1000 / 86400);
+      const spentToday = oldCard.dayIndex === currentDay ? oldCard.spentToday : 0;
+      const newSpent = spentToday + amount;
+
+      if (newSpent > oldCard.dailyLimit) {
+        decision = 0;
+        reasonCode = 3;
+      } else {
+        const config = await this.getConfig();
+        const lastMerchantSet = oldCard.lastMerchant !== "11111111111111111111111111111111";
+        const now = Math.floor(Date.now() / 1000);
+        if (
+          lastMerchantSet &&
+          oldCard.lastMerchant !== merchantPda.toBase58() &&
+          now - oldCard.lastTs < (config?.velocityWindowSecs ?? 60)
+        ) {
+          decision = 0;
+          reasonCode = 5;
+        } else if (riskScoreBps >= (config?.riskThresholdBps ?? 8000)) {
+          decision = 0;
+          reasonCode = 4;
+        }
+      }
+    }
 
     return {
-      decision: 1,
-      reasonCode: 0,
-      signature: tx,
-      confirmMs,
-      newCard: card,
-      newMerchant: merchant
+      decision,
+      reasonCode,
+      signature,
+      confirmMs: Date.now() - startTime,
+      newCard,
+      newMerchant
     };
   }
 
   async isRpcHealthy() {
     this.ensureInitialized();
     try {
-      const version = await this.connection.getVersion();
-      return Boolean(version);
+      return Boolean(await this.connection.getVersion());
     } catch {
       return false;
     }
+  }
+
+  async initConfig({ riskThresholdBps = config.RISK_THRESHOLD_BPS, velocityWindowSecs = config.VELOCITY_WINDOW_SECS } = {}) {
+    this.ensureInitialized();
+    const data = Buffer.concat([
+      discriminator("init_config"),
+      encodeU16(riskThresholdBps),
+      encodeI64(velocityWindowSecs)
+    ]);
+    const signature = await this.sendInstruction([
+      { pubkey: this.issuerKeypair.publicKey, isSigner: true, isWritable: true },
+      { pubkey: this.findConfigPDA(), isSigner: false, isWritable: true },
+      { pubkey: this.findVaultPDA(), isSigner: false, isWritable: true },
+      { pubkey: this.mint, isSigner: false, isWritable: false },
+      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false },
+      { pubkey: SYSTEM_PROGRAM_ID, isSigner: false, isWritable: false }
+    ], data);
+    return { signature, config: await this.getConfig() };
+  }
+
+  async ensureOwnerFunding(ownerAddress, amount = 0) {
+    this.ensureInitialized();
+    const owner = new PublicKey(ownerAddress);
+    const ownerTokenAccount = await getOrCreateAssociatedTokenAccount(
+      this.connection,
+      this.issuerKeypair,
+      this.mint,
+      owner,
+      false,
+      "confirmed",
+      { commitment: "confirmed" },
+      TOKEN_PROGRAM_ID,
+      ASSOCIATED_TOKEN_PROGRAM_ID
+    );
+
+    let mintSignature = null;
+    if (amount > 0) {
+      mintSignature = await mintTo(
+        this.connection,
+        this.issuerKeypair,
+        this.mint,
+        ownerTokenAccount.address,
+        this.issuerKeypair,
+        BigInt(amount)
+      );
+    }
+
+    return {
+      address: owner.toBase58(),
+      tokenAccount: ownerTokenAccount.address.toBase58(),
+      mintSignature
+    };
   }
 }
 

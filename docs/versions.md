@@ -18,5 +18,5 @@
 
 ## Deployed Addresses (Devnet)
 - Cluster: Devnet
-- Program ID: `Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS` (Devnet placeholder, updated upon first deploy)
+- Program ID: `4bzn5Qn7u5MzMxShxWTqRdRxxtR2U2zmFHk34Gk9Fxnh` (Devnet placeholder, updated upon first deploy)
 - Mint: `fUSDC` (6 decimals)
