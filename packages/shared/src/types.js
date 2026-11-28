@@ -40,6 +40,8 @@ const TapResponseSchema = z.object({
     pidgin: z.string()
   }),
   scoreBps: RiskScoreSchema,
+  modelScoreBps: RiskScoreSchema.optional(),
+  modelActive: z.boolean().optional(),
   topSignals: z.array(
     z.object({
       name: z.string(),
@@ -59,6 +61,10 @@ const OrderRequestSchema = z.object({
   merchantId: MerchantIdSchema,
   amount: AmountSchema,
   items: z.array(z.any()).optional()
+});
+
+const CreateMerchantRequestSchema = z.object({
+  name: z.string().trim().min(2).max(48)
 });
 
 const RegisterCardRequestSchema = z.object({
@@ -143,6 +149,7 @@ module.exports = {
   TapRequestSchema,
   TapResponseSchema,
   OrderRequestSchema,
+  CreateMerchantRequestSchema,
   RegisterCardRequestSchema,
   DepositRequestSchema,
   CardStatusRequestSchema,

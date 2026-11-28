@@ -227,8 +227,9 @@ Web NFC requires Chrome on a supported Android device and a secure context:
 
 - `localhost` is accepted for local testing.
 - Public Android testing requires HTTPS. Use a dev tunnel or deployed HTTPS preview.
-- Physical NFC serials must normalize to exactly 14 lowercase hexadecimal characters.
-- Unsupported browser/device combinations automatically fall back to labeled simulated taps.
+- On the Card page, issue/load a card and choose **Write card details to blank NFC** while holding a writable NDEF tag near the Android phone. The app writes its 14-character card serial in a Flicc MIME record; the serial and balance remain associated with the on-chain card, not stored as balance data on the tag.
+- At the kiosk, **Start contactless NFC tap** is the primary payment action. It reads the Flicc record; a registered seven-byte physical UID is also accepted as a fallback.
+- **Use simulated tap instead** remains available as a secondary option when a physical tag or supported browser is unavailable.
 
 ## 9. PWA installation and offline behavior
 

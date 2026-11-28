@@ -6,18 +6,54 @@ const eventFeed = require("../feed/ws-feed");
 const {
   RegisterCardRequestSchema,
   DepositRequestSchema,
-  CardStatusRequestSchema,
-  SubmitTxRequestSchema
+  CardStatusRequestSchema
 } = require("@flicc/shared");
 const config = require("../config");
 
 const router = express.Router();
+
+// GET /cards — list cards from the active chain client. In real mode this is
+// read directly from program accounts so issued cards remain discoverable
+// even if the app's metadata database is temporarily unavailable.
+router.get("/cards", async (req, res, next) => {
+  try {
+    const chainClient = getChainClient();
+    const [chainCards, metadata] = await Promise.all([
+      chainClient.listCards(),
+      db.getCollection("cards").find({}).toArray()
+    ]);
+    const metadataBySerial = new Map(metadata.map((card) => [card.serial, card]));
+    res.json(chainCards.map((card) => {
+      const cardMetadata = metadataBySerial.get(card.serial);
+      return {
+        serial: card.serial,
+        owner: card.owner,
+        status: card.status,
+        locked: card.status === 1,
+        balance: card.balance,
+        dailyLimit: card.dailyLimit,
+        spentToday: card.spentToday,
+        fundingMode: cardMetadata?.fundingMode || "generated",
+        createdAt: cardMetadata?.createdAt || null
+      };
+    }));
+  } catch (err) {
+    next(err);
+  }
+});
 
 // POST /cards
 router.post("/cards", async (req, res, next) => {
   try {
     const validated = RegisterCardRequestSchema.parse(req.body);
     const { serial, owner, dailyLimit } = validated;
+
+    if (owner) {
+      const error = new Error("Linked-wallet cards are not supported by the current transaction signer flow. Omit owner to use the custodial demo signer.");
+      error.status = 501;
+      error.code = "LINKED_WALLET_NOT_IMPLEMENTED";
+      throw error;
+    }
 
     const fundingMode = owner ? "linked" : "generated";
     const chainClient = getChainClient();
@@ -51,7 +87,11 @@ router.post("/cards", async (req, res, next) => {
 
     res.status(201).json({
       ...card,
-      fundingMode
+      fundingMode,
+      mode: config.CHAIN_MODE,
+      explorerUrl: config.CHAIN_MODE === "real" && card.signature
+        ? `https://explorer.solana.com/tx/${card.signature}?cluster=devnet`
+        : null
     });
   } catch (err) {
     if (err.name === "ZodError") {
@@ -117,14 +157,12 @@ router.post("/cards/:serial/deposit", async (req, res, next) => {
     const chainClient = getChainClient();
 
     if (fundingMode === "linked") {
-      // Linked wallet returns unsigned transaction for user wallet to sign (A7b)
-      const prepared = fundingService.prepareTransaction({
-        serial,
-        type: "deposit",
-        instructionData: { amount },
-        feePayerPublicKey: cardDoc.owner
+      return res.status(501).json({
+        error: {
+          code: "LINKED_WALLET_NOT_IMPLEMENTED",
+          message: "Linked-wallet deposits are not supported by the current transaction signer flow. Use a custodial demo card."
+        }
       });
-      return res.json(prepared);
     }
 
     // Generated funding wallet sweeps server-side (custodial DEMO)
@@ -178,7 +216,11 @@ router.post("/cards/:serial/status", async (req, res, next) => {
       serial,
       locked: statusResult.status === 1,
       status: statusResult.status,
-      signature: statusResult.signature
+      signature: statusResult.signature,
+      mode: config.CHAIN_MODE,
+      explorerUrl: config.CHAIN_MODE === "real" && statusResult.signature
+        ? `https://explorer.solana.com/tx/${statusResult.signature}?cluster=devnet`
+        : null
     });
   } catch (err) {
     if (err.name === "ZodError") {
@@ -199,36 +241,12 @@ router.get("/cards/:serial/funding", (req, res) => {
 
 // POST /cards/:serial/submit
 router.post("/cards/:serial/submit", async (req, res, next) => {
-  try {
-    const { serial } = req.params;
-    const { txId, signedTx } = SubmitTxRequestSchema.parse(req.body);
-
-    const verified = fundingService.verifyAndConsumeTransaction(txId, signedTx);
-    if (verified.serial !== serial) {
-      return res.status(400).json({
-        error: {
-          code: "INVALID_TRANSACTION",
-          message: "Transaction serial mismatch"
-        }
-      });
+  res.status(501).json({
+    error: {
+      code: "LINKED_WALLET_NOT_IMPLEMENTED",
+      message: "Linked-wallet transaction submission is not implemented. No transaction was sent or confirmed."
     }
-
-    const chainClient = getChainClient();
-    const signature = `sub_tx_${Date.now()}`;
-
-    res.json({
-      txId,
-      signature,
-      status: "confirmed"
-    });
-  } catch (err) {
-    if (err.name === "ZodError") {
-      err.status = 400;
-      err.code = "VALIDATION_ERROR";
-      err.details = err.errors;
-    }
-    next(err);
-  }
+  });
 });
 
 module.exports = router;

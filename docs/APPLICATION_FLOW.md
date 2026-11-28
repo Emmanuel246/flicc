@@ -87,16 +87,11 @@ The page loads the default serial:
 
 ### 4.2 Choose a funding owner
 
-The user can:
-
-1. Click **Generate devnet address** for the custodial generated owner.
-2. Connect a supported Solana browser wallet and use its public key.
-
-Generated owners use a deterministic keypair derived from the card serial and server seed. The browser never receives or holds the generated private key.
+The demo uses a custodial generated owner derived from the card serial and server seed. The browser never receives or holds the generated private key. Linked-wallet deposits are not exposed in the UI because wallet `signTransaction` submission is not implemented.
 
 ### 4.3 Issue/register the card
 
-The frontend calls:
+From the Card page, **Issue new card** creates a random seven-byte serial. The serial field can also be set to a physical NFC card's 14-character UID. The frontend calls:
 
 ```text
 POST /api/cards
@@ -108,6 +103,9 @@ The API:
 2. Ensures the owner's associated fUSDC token account exists.
 3. Registers or loads the on-chain card PDA.
 4. Stores card metadata in MongoDB.
+5. Returns the registration signature and devnet Explorer URL for a newly issued card.
+
+`GET /api/cards` enumerates the card PDAs from the active chain. The Card page and kiosk use this list, so a newly issued card is available after reload and does not depend on the fixed demo-card fixture.
 
 The on-chain serial is exactly seven bytes, displayed as 14 hexadecimal characters.
 
@@ -136,16 +134,15 @@ The frontend calls:
 POST /api/cards/:serial/deposit
 ```
 
-In real generated-custodial mode, the API:
+In real generated-custodial mode, this is two separate confirmed transactions:
 
-1. Ensures the owner ATA exists.
-2. Mints or uses existing test fUSDC.
-3. Signs the deposit instruction with the generated owner and fee payer.
-4. Transfers fUSDC from the owner ATA to the program vault.
-5. Credits the card PDA balance.
-6. Returns the transaction signature and updated balance.
+1. **Get test fUSDC** creates the owner ATA if needed and mints test tokens from the configured issuer.
+2. **Deposit** verifies the ATA already holds the requested amount.
+3. The API signs the deposit instruction with the generated owner and issuer fee payer.
+4. The program transfers fUSDC from the owner ATA to its vault and credits the card PDA.
+5. The API returns the confirmed transaction signature, Explorer URL, and updated balance.
 
-Linked-wallet mode requires a wallet-signed deposit transaction. The current prepared transaction is a demo placeholder and must be replaced with a real serialized Solana transaction before production use.
+The backend's legacy linked-wallet prepare/submit endpoints remain placeholders; the card UI does not offer that path.
 
 ## 5. Merchant Setup Flow
 

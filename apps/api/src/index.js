@@ -19,8 +19,10 @@ async function startServer() {
       const chainClient = getChainClient();
       if (chainClient.reset) {
         chainClient.reset(demoCards);
+        console.log(`Loaded ${demoCards.length} demo cards into mock chain client.`);
+      } else {
+        console.log("Real chain mode: card and merchant state is read from devnet; fixtures are not applied.");
       }
-      console.log(`Loaded ${demoCards.length} demo cards into chain client.`);
     } catch (err) {
       console.warn("Could not load demo-cards fixture:", err.message);
     }

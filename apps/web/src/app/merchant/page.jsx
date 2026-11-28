@@ -1,16 +1,23 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { fetchMerchants, fetchMerchantSummary, fetchMerchantTransactions } from "../../lib/api";
+import { useState, useEffect, useRef } from "react";
+import { createMerchant, fetchMerchants, fetchMerchantSummary, fetchMerchantTransactions } from "../../lib/api";
 import { getFeedClient } from "../../lib/ws";
-import { Store, ShieldCheck, DollarSign, TrendingUp, AlertOctagon, ExternalLink } from "lucide-react";
+import { Store, ShieldCheck, DollarSign, TrendingUp, AlertOctagon, ExternalLink, Plus, CheckCircle2, AlertTriangle } from "lucide-react";
 
 export default function MerchantPage() {
   const [merchants, setMerchants] = useState([]);
   const [selectedId, setSelectedId] = useState("coffee-shop");
   const [summary, setSummary] = useState(null);
   const [transactions, setTransactions] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [merchantName, setMerchantName] = useState("");
+  const [creatingMerchant, setCreatingMerchant] = useState(false);
+  const [createMessage, setCreateMessage] = useState(null);
+  const selectedIdRef = useRef(selectedId);
+
+  useEffect(() => {
+    selectedIdRef.current = selectedId;
+  }, [selectedId]);
 
   const loadData = async (mId) => {
     try {
@@ -18,12 +25,11 @@ export default function MerchantPage() {
         fetchMerchantSummary(mId),
         fetchMerchantTransactions(mId)
       ]);
+      if (mId !== selectedIdRef.current) return;
       setSummary(sumData);
       setTransactions(Array.isArray(txData) ? txData : []);
     } catch (err) {
       console.warn("Failed to load merchant data:", err);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -31,20 +37,50 @@ export default function MerchantPage() {
     fetchMerchants().then((data) => {
       if (Array.isArray(data) && data.length > 0) {
         setMerchants(data);
-        setSelectedId(data[0].id);
-        loadData(data[0].id);
+        setSelectedId((currentId) =>
+          data.some((merchant) => merchant.id === currentId) ? currentId : data[0].id
+        );
       }
+    }).catch((err) => {
+      console.warn("Failed to load merchants:", err);
     });
 
     // Subscribe to WebSocket feed for real-time updates
     const feed = getFeedClient();
     feed.connect();
     const unsub = feed.subscribe("attempt.settled", (payload) => {
-      loadData(selectedId);
+      loadData(selectedIdRef.current);
     });
 
     return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (selectedId) loadData(selectedId);
   }, [selectedId]);
+
+  const handleCreateMerchant = async (event) => {
+    event.preventDefault();
+    if (!merchantName.trim()) return;
+    setCreatingMerchant(true);
+    setCreateMessage(null);
+    try {
+      const created = await createMerchant(merchantName.trim());
+      setMerchants((current) => [...current.filter((merchant) => merchant.id !== created.id), created]);
+      selectedIdRef.current = created.id;
+      setSelectedId(created.id);
+      setMerchantName("");
+      setCreateMessage({
+        type: "success",
+        text: `${created.name} is ready to accept payments.`,
+        explorerUrl: created.explorerUrl
+      });
+    } catch (error) {
+      setCreateMessage({ type: "error", text: error.message });
+    } finally {
+      setCreatingMerchant(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -57,18 +93,44 @@ export default function MerchantPage() {
         <select
           value={selectedId}
           onChange={(e) => {
-            setSelectedId(e.target.value);
-            loadData(e.target.value);
+            const nextId = e.target.value;
+            selectedIdRef.current = nextId;
+            setSelectedId(nextId);
           }}
           className="bg-[#121217] border border-[#27272a] text-zinc-200 text-xs rounded-lg px-2.5 py-1.5 focus:border-emerald-500 focus:outline-none"
         >
           {merchants.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.id}
+              {m.name || m.id}
             </option>
           ))}
         </select>
       </div>
+
+      <section className="p-4 rounded-xl bg-[#121217] border border-[#27272a] space-y-3">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-300">
+          <Store className="w-4 h-4 text-emerald-400" /> Create merchant
+        </div>
+        <form onSubmit={handleCreateMerchant} className="flex gap-2">
+          <input
+            value={merchantName}
+            onChange={(event) => setMerchantName(event.target.value)}
+            placeholder="Merchant name"
+            maxLength={48}
+            className="min-w-0 flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+          />
+          <button type="submit" disabled={creatingMerchant || merchantName.trim().length < 2} className="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-black disabled:opacity-40 inline-flex items-center gap-1.5">
+            <Plus className="w-4 h-4" /> {creatingMerchant ? "Creating" : "Create"}
+          </button>
+        </form>
+        <p className="text-[10px] text-zinc-500">Creates an active merchant with an fUSDC receiving account and adds it to the kiosk.</p>
+        {createMessage && (
+          <div className={`text-xs flex items-start gap-2 ${createMessage.type === "success" ? "text-emerald-300" : "text-rose-300"}`}>
+            {createMessage.type === "success" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
+            <span>{createMessage.text}{createMessage.explorerUrl && <a href={createMessage.explorerUrl} target="_blank" rel="noreferrer" className="ml-2 underline">View registration</a>}</span>
+          </div>
+        )}
+      </section>
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">

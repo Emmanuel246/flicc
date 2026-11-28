@@ -1,4 +1,5 @@
-require("dotenv").config();
+const path = require("path");
+require("dotenv").config({ path: path.resolve(__dirname, "../../../.env") });
 const { z } = require("zod");
 
 const ConfigSchema = z.object({
@@ -6,7 +7,10 @@ const ConfigSchema = z.object({
   MONGODB_URI: z.string().default("mongodb://localhost:27017/flicc_dev"),
   RPC_URL: z.string().default("https://api.devnet.solana.com"),
   RPC_URL_FALLBACK: z.string().default("https://api.devnet.solana.com"),
-  ISSUER_KEYPAIR: z.string().default([195,100,99,224,224,207,246,157,122,35,234,145,183,73,19,131,248,102,15,98,50,26,99,2,137,94,56,175,189,65,211,50,91,119,55,139,38,242,2,254,28,107,235,215,183,250,213,166,88,160,18,234,210,54,76,241,156,144,192,153,22,209,244,69]),
+  ISSUER_KEYPAIR: z.preprocess(
+    (value) => Array.isArray(value) ? JSON.stringify(value) : (typeof value === "string" ? value : ""),
+    z.string().default("")
+  ),
   PROGRAM_ID: z.string().default("4bzn5Qn7u5MzMxShxWTqRdRxxtR2U2zmFHk34Gk9Fxnh"),
   MINT_ADDRESS: z.string().default("2NwN9GJ3Qsm14D6etJwVk69RunYhGiSMoqZkYpdvfMLN"),
   CHAIN_MODE: z.enum(["mock", "real"]).default("mock"),

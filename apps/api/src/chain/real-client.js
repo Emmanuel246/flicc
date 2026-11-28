@@ -77,12 +77,16 @@ class RealChainClient {
 
   loadIssuerKeypair() {
     if (!config.ISSUER_KEYPAIR) {
-      return Keypair.generate();
+      throw new Error("ISSUER_KEYPAIR must be configured to sign real Solana transactions.");
     }
     try {
-      return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(config.ISSUER_KEYPAIR)));
-    } catch {
-      return Keypair.generate();
+      const secretKey = JSON.parse(config.ISSUER_KEYPAIR);
+      if (!Array.isArray(secretKey) || secretKey.length !== 64 || secretKey.some((byte) => !Number.isInteger(byte) || byte < 0 || byte > 255)) {
+        throw new Error("expected a JSON array of 64 bytes");
+      }
+      return Keypair.fromSecretKey(Uint8Array.from(secretKey));
+    } catch (error) {
+      throw new Error(`ISSUER_KEYPAIR must be a JSON array of 64 secret-key bytes (${error.message}).`);
     }
   }
 
@@ -195,6 +199,33 @@ class RealChainClient {
     }
   }
 
+  async listCards() {
+    this.ensureInitialized();
+    const accountDiscriminator = crypto.createHash("sha256").update("account:Card").digest().subarray(0, 8);
+    const accounts = await this.connection.getProgramAccounts(this.programId, {
+      commitment: "confirmed",
+      encoding: "base64"
+    });
+    const cards = [];
+    for (const { account } of accounts) {
+      const data = Buffer.isBuffer(account.data) ? account.data : Buffer.from(account.data[0], "base64");
+      if (data.length !== 129 || !data.subarray(0, 8).equals(accountDiscriminator)) continue;
+      cards.push({
+        serial: data.subarray(8, 15).toString("hex"),
+        owner: new PublicKey(data.subarray(15, 47)).toBase58(),
+        status: data[47],
+        balance: numberFromU64(data, 48),
+        dailyLimit: numberFromU64(data, 56),
+        spentToday: numberFromU64(data, 64),
+        dayIndex: numberFromI64(data, 72),
+        lastMerchant: new PublicKey(data.subarray(80, 112)).toBase58(),
+        lastTs: numberFromI64(data, 112),
+        lastOrderId: numberFromU64(data, 120)
+      });
+    }
+    return cards;
+  }
+
   async getMerchant(id) {
     this.ensureInitialized();
     try {
@@ -248,6 +279,14 @@ class RealChainClient {
 
   async registerMerchant({ id, tokenAccount }) {
     this.ensureInitialized();
+    const existing = await this.getMerchant(id);
+    if (existing) {
+      const error = new Error(`Merchant ${id} already exists`);
+      error.status = 409;
+      error.code = "MERCHANT_ALREADY_EXISTS";
+      throw error;
+    }
+    const receivingAccount = tokenAccount || (await this.ensureOwnerFunding(this.issuerKeypair.publicKey.toBase58(), 0)).tokenAccount;
     const configPda = this.findConfigPDA();
     const merchantPda = this.findMerchantPDA(id);
     const idBytes = Buffer.from(id, "utf8");
@@ -260,10 +299,10 @@ class RealChainClient {
       { pubkey: this.issuerKeypair.publicKey, isSigner: true, isWritable: true },
       { pubkey: configPda, isSigner: false, isWritable: false },
       { pubkey: merchantPda, isSigner: false, isWritable: true },
-      { pubkey: new PublicKey(tokenAccount), isSigner: false, isWritable: false },
+      { pubkey: new PublicKey(receivingAccount), isSigner: false, isWritable: false },
       { pubkey: SYSTEM_PROGRAM_ID, isSigner: false, isWritable: false }
     ], data);
-    return this.getMerchant(id);
+    return { ...(await this.getMerchant(id)), signature };
   }
 
   async setMerchantActive(id, active) {
@@ -301,7 +340,8 @@ class RealChainClient {
       { pubkey: cardPda, isSigner: false, isWritable: true },
       { pubkey: SYSTEM_PROGRAM_ID, isSigner: false, isWritable: false }
     ], data);
-    return this.getCard(serial);
+    const registered = await this.getCard(serial);
+    return { ...registered, signature };
   }
 
   async setCardStatus({ serial, status }) {
@@ -309,6 +349,12 @@ class RealChainClient {
     const card = await this.getCard(serial);
     if (!card) throw new Error(`Card ${serial} not found`);
     const owner = this.deriveFundingKeypair(serial);
+    if (card.owner !== owner.publicKey.toBase58()) {
+      const error = new Error("This card is not owned by its generated demo key; card controls require the linked wallet signer.");
+      error.status = 409;
+      error.code = "CARD_OWNER_MISMATCH";
+      throw error;
+    }
     const data = Buffer.concat([discriminator("set_card_status"), Buffer.from([status ? 1 : 0])]);
     const signature = await this.sendInstruction([
       { pubkey: owner.publicKey, isSigner: true, isWritable: false },
@@ -322,7 +368,20 @@ class RealChainClient {
     const card = await this.getCard(serial);
     if (!card) throw new Error(`Card ${serial} not found`);
     const owner = this.deriveFundingKeypair(serial);
-    const funding = await this.ensureOwnerFunding(owner.publicKey.toBase58(), amount);
+    if (card.owner !== owner.publicKey.toBase58()) {
+      const error = new Error("This card is not owned by its generated demo key; linked-wallet deposits are not available in this flow.");
+      error.status = 409;
+      error.code = "CARD_OWNER_MISMATCH";
+      throw error;
+    }
+    const funding = await this.ensureOwnerFunding(owner.publicKey.toBase58(), 0);
+    const walletBalance = await this.connection.getTokenAccountBalance(new PublicKey(funding.tokenAccount), "confirmed");
+    if (BigInt(walletBalance.value.amount) < BigInt(amount)) {
+      const error = new Error(`Funding wallet has ${walletBalance.value.uiAmountString || "0"} fUSDC; request test fUSDC from the faucet before depositing.`);
+      error.status = 400;
+      error.code = "INSUFFICIENT_FAUCET_BALANCE";
+      throw error;
+    }
 
     const data = Buffer.concat([discriminator("deposit"), encodeU64(amount)]);
     const signature = await this.sendInstruction([
@@ -372,23 +431,28 @@ class RealChainClient {
     const newCard = await this.getCard(serial);
     const newMerchant = await this.getMerchant(merchantId);
 
-    let decision = 1;
-    let reasonCode = 0;
+    // Prefer the reason emitted by the on-chain program so the receipt always
+    // reflects Solana's decision, including its Clock timestamp and rollover.
+    const payEvent = await this.getPayEvent(signature).catch(() => null);
 
-    if (orderId <= oldCard.lastOrderId) {
+    let decision = payEvent?.decision ?? 1;
+    let reasonCode = payEvent?.reasonCode ?? 0;
+
+    if (!payEvent && orderId <= oldCard.lastOrderId) {
       decision = 0;
       reasonCode = 7;
-    } else if (oldCard.status !== 0) {
+    } else if (!payEvent && oldCard.status !== 0) {
       decision = 0;
       reasonCode = 1;
-    } else if (!oldMerchant.active) {
+    } else if (!payEvent && !oldMerchant.active) {
       decision = 0;
       reasonCode = 6;
-    } else if (oldCard.balance < amount) {
+    } else if (!payEvent && oldCard.balance < amount) {
       decision = 0;
       reasonCode = 2;
-    } else {
-      const currentDay = Math.floor(Date.now() / 1000 / 86400);
+    } else if (!payEvent) {
+      const clockNow = Math.floor(Date.now() / 1000);
+      const currentDay = Math.floor(clockNow / 86400);
       const spentToday = oldCard.dayIndex === currentDay ? oldCard.spentToday : 0;
       const newSpent = spentToday + amount;
 
@@ -398,11 +462,10 @@ class RealChainClient {
       } else {
         const config = await this.getConfig();
         const lastMerchantSet = oldCard.lastMerchant !== "11111111111111111111111111111111";
-        const now = Math.floor(Date.now() / 1000);
         if (
           lastMerchantSet &&
           oldCard.lastMerchant !== merchantPda.toBase58() &&
-          now - oldCard.lastTs < (config?.velocityWindowSecs ?? 60)
+          clockNow - oldCard.lastTs < (config?.velocityWindowSecs ?? 60)
         ) {
           decision = 0;
           reasonCode = 5;
@@ -421,6 +484,32 @@ class RealChainClient {
       newCard,
       newMerchant
     };
+  }
+
+  async getPayEvent(signature) {
+    const eventDiscriminator = crypto.createHash("sha256").update("event:PayEvent").digest().subarray(0, 8);
+    const transaction = await this.connection.getTransaction(signature, {
+      commitment: "confirmed",
+      maxSupportedTransactionVersion: 0
+    });
+    for (const log of transaction?.meta?.logMessages || []) {
+      const prefix = "Program data: ";
+      if (!log.startsWith(prefix)) continue;
+      const data = Buffer.from(log.slice(prefix.length), "base64");
+      if (!data.subarray(0, 8).equals(eventDiscriminator)) continue;
+      let offset = 8 + 7;
+      const merchantLength = data.readUInt32LE(offset);
+      offset += 4 + merchantLength;
+      const amount = numberFromU64(data, offset);
+      offset += 8;
+      const orderId = numberFromU64(data, offset);
+      offset += 8;
+      const decision = data[offset++];
+      const reasonCode = data[offset++];
+      const riskScoreBps = data.readUInt16LE(offset);
+      return { amount, orderId, decision, reasonCode, riskScoreBps };
+    }
+    return null;
   }
 
   async isRpcHealthy() {

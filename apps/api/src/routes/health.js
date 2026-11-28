@@ -2,6 +2,7 @@ const express = require("express");
 const config = require("../config");
 const db = require("../db/mongo");
 const { getChainClient } = require("../chain");
+const { fraudChecker } = require("../services/scoring");
 
 const router = express.Router();
 
@@ -17,7 +18,9 @@ router.get("/health", async (req, res) => {
     status: "ok",
     chainMode: config.CHAIN_MODE,
     "mongo ok": db.isMongoOk(),
-    "rpc ok": rpcOk
+    "rpc ok": rpcOk,
+    fraudModelLoaded: fraudChecker.modelEvaluator.isLoaded(),
+    fraudScoringMode: fraudChecker.modelEvaluator.isLoaded() ? "rules+model" : "rules-only"
   });
 });
 

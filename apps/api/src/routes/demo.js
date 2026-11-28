@@ -21,6 +21,14 @@ router.post("/demo/reset", requireAdmin, async (req, res, next) => {
         }
       });
     }
+    if (config.CHAIN_MODE === "real") {
+      return res.status(409).json({
+        error: {
+          code: "LIVE_CHAIN_RESET_UNAVAILABLE",
+          message: "Demo reset only resets mock state. Live Solana transactions are permanent and are not cleared by this action."
+        }
+      });
+    }
 
     const demoCardsPath = path.resolve(__dirname, "../../../../packages/shared/fixtures/demo-cards.json");
     let demoCards = [];
@@ -114,7 +122,10 @@ router.post(
         amount: mintAmount,
         signature,
         status: "confirmed",
-        mode: config.CHAIN_MODE
+        mode: config.CHAIN_MODE,
+        explorerUrl: config.CHAIN_MODE === "real" && signature
+          ? `https://explorer.solana.com/tx/${signature}?cluster=devnet`
+          : null
       });
     } catch (err) {
       if (err.name === "ZodError") {

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import {
   CreditCard,
   Copy,
-  Wallet,
   Lock,
   Unlock,
   Droplets,
@@ -16,14 +15,15 @@ import {
 import {
   depositCard,
   fetchCard,
+  fetchCards,
   fetchCardFunding,
   registerCard,
   requestFaucet,
-  submitLinkedTransaction,
   updateCardStatus
 } from "../../lib/api";
 
 const DEMO_SERIAL = "04a1b2c3d4e5f6";
+const NFC_CARD_MIME_TYPE = "application/vnd.flicc.card+json";
 
 function formatUsdc(baseUnits) {
   return ((Number(baseUnits) || 0) / 1000000).toFixed(2);
@@ -32,13 +32,13 @@ function formatUsdc(baseUnits) {
 export default function CardPage() {
   const [serial, setSerial] = useState(DEMO_SERIAL);
   const [card, setCard] = useState(null);
+  const [issuedCards, setIssuedCards] = useState([]);
   const [funding, setFunding] = useState(null);
-  const [owner, setOwner] = useState("");
   const [dailyLimit, setDailyLimit] = useState("100.00");
   const [depositAmount, setDepositAmount] = useState("10.00");
-  const [walletAddress, setWalletAddress] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
+  const [nfcSupported, setNfcSupported] = useState(false);
 
   const loadCard = async (cardSerial = serial) => {
     if (!/^[0-9a-f]{14}$/.test(cardSerial)) {
@@ -65,36 +65,24 @@ export default function CardPage() {
 
   useEffect(() => {
     loadCard(DEMO_SERIAL);
+    fetchCards().then(setIssuedCards).catch(() => setIssuedCards([]));
+    setNfcSupported(typeof window !== "undefined" && "NDEFReader" in window);
   }, []);
 
-  const connectWallet = async () => {
-    const provider = window?.solana;
-    if (!provider?.isSolana) {
-      setMessage({ type: "error", text: "Open this page in Phantom or Solflare, or use the DEMO funding address." });
+  const issueCard = async (serialToIssue = serial) => {
+    if (!/^[0-9a-f]{14}$/.test(serialToIssue)) {
+      setMessage({ type: "error", text: "Serial must be 14 lowercase hexadecimal characters." });
       return;
     }
-    try {
-      const response = await provider.connect();
-      const address = response.publicKey?.toString?.() || provider.publicKey?.toString?.();
-      if (!address) throw new Error("Wallet did not return a public key.");
-      setWalletAddress(address);
-      setOwner(address);
-      setMessage({ type: "success", text: `Wallet connected: ${address.slice(0, 6)}…${address.slice(-4)}` });
-    } catch (error) {
-      setMessage({ type: "error", text: error.message || "Wallet connection was rejected." });
-    }
-  };
-
-  const issueCard = async () => {
+    setSerial(serialToIssue);
     setLoading(true);
     try {
       const result = await registerCard({
-        serial,
-        owner: owner.trim() || undefined,
+        serial: serialToIssue,
         dailyLimit: Math.round(Number(dailyLimit) * 1000000)
       });
       setCard({
-        serial,
+        serial: serialToIssue,
         owner: result.owner,
         status: 0,
         locked: false,
@@ -103,13 +91,28 @@ export default function CardPage() {
         fundingMode: result.fundingMode,
         recentAttempts: []
       });
-      await loadCard(serial);
-      setMessage({ type: "success", text: owner.trim() ? "Card issued and linked to your wallet." : "DEMO card issued with a custodial devnet funding address." });
+      await loadCard(serialToIssue);
+      const currentCards = await fetchCards().catch(() => null);
+      if (currentCards) setIssuedCards(currentCards);
+      setMessage({
+        type: "success",
+        text: result.signature
+          ? "Card issued on Solana devnet and saved to this app."
+          : "Card loaded from the chain and saved to this app.",
+        explorerUrl: result.explorerUrl
+      });
     } catch (error) {
       setMessage({ type: "error", text: error.message });
     } finally {
       setLoading(false);
     }
+  };
+
+  const issueNewCard = () => {
+    const bytes = new Uint8Array(7);
+    window.crypto.getRandomValues(bytes);
+    const newSerial = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    issueCard(newSerial);
   };
 
   const toggleLock = async () => {
@@ -118,7 +121,11 @@ export default function CardPage() {
     try {
       const result = await updateCardStatus(serial, !card.locked);
       setCard((current) => ({ ...current, locked: result.locked, status: result.status }));
-      setMessage({ type: "success", text: result.locked ? "Card locked. Payments will be declined." : "Card unlocked. Payments can resume." });
+      setMessage({
+        type: "success",
+        text: result.locked ? "Card locked. Payments will be declined." : "Card unlocked. Payments can resume.",
+        explorerUrl: result.explorerUrl
+      });
     } catch (error) {
       setMessage({ type: "error", text: error.message });
     } finally {
@@ -135,16 +142,13 @@ export default function CardPage() {
       const result = await depositCard(serial, amount);
 
       if (result.requiresSignature) {
-        const provider = window?.solana;
-        if (!provider?.signMessage) {
-          throw new Error("Wallet signing is unavailable. Reconnect a compatible wallet.");
-        }
-        const signature = await provider.signMessage(new TextEncoder().encode(result.tx), "utf8");
-        const signedTx = btoa(String.fromCharCode(...signature.signature));
-        await submitLinkedTransaction(serial, result.txId, signedTx);
-        setMessage({ type: "success", text: "Linked-wallet deposit authorization submitted." });
+        throw new Error("Linked-wallet deposits are not enabled in this demo. Select Generate devnet address and use the custodial demo funding flow.");
       } else {
-        setMessage({ type: "success", text: `Devnet deposit confirmed: ${formatUsdc(amount)} fUSDC${result.signature ? ` · tx ${result.signature.slice(0, 8)}…` : ""}.` });
+        setMessage({
+          type: "success",
+          text: `Devnet deposit confirmed: ${formatUsdc(amount)} fUSDC${result.signature ? ` · tx ${result.signature.slice(0, 8)}…` : ""}.`,
+          explorerUrl: result.explorerUrl
+        });
       }
       await loadCard(serial);
     } catch (error) {
@@ -163,7 +167,8 @@ export default function CardPage() {
         type: "success",
         text: result.signature
           ? `Test fUSDC minted: ${formatUsdc(result.amount)} · tx ${result.signature.slice(0, 8)}…`
-          : "Test fUSDC faucet request received."
+          : "Test fUSDC faucet request received.",
+        explorerUrl: result.explorerUrl
       });
       await loadCard(serial);
     } catch (error) {
@@ -177,6 +182,34 @@ export default function CardPage() {
     if (!funding?.address) return;
     await navigator.clipboard.writeText(funding.address);
     setMessage({ type: "success", text: "Funding address copied." });
+  };
+
+  const writeCardToNfc = async () => {
+    if (!card) return;
+    if (!nfcSupported) {
+      setMessage({ type: "error", text: "NFC writing requires a supported Android browser over HTTPS. You can still use the card serial with the simulated tap option." });
+      return;
+    }
+    setLoading(true);
+    setMessage({ type: "success", text: "Hold a blank, writable NFC tag near your phone." });
+    try {
+      const ndef = new window.NDEFReader();
+      await ndef.write({
+        records: [
+          {
+            recordType: "mime",
+            mediaType: NFC_CARD_MIME_TYPE,
+            data: JSON.stringify({ application: "Flicc", version: 1, serial: card.serial })
+          },
+          { recordType: "text", data: `Flicc card ${card.serial}` }
+        ]
+      });
+      setMessage({ type: "success", text: `NFC card written and linked to ${card.serial}. Tap it at the kiosk to pay.` });
+    } catch (error) {
+      setMessage({ type: "error", text: error.message || "Could not write this NFC tag. Use a writable NDEF tag and try again." });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -194,9 +227,37 @@ export default function CardPage() {
       {message && (
         <div className={`p-3 rounded-xl border text-xs flex gap-2 ${message.type === "success" ? "bg-emerald-950/20 border-emerald-500/30 text-emerald-300" : "bg-rose-950/20 border-rose-500/30 text-rose-300"}`}>
           {message.type === "success" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
-          <span>{message.text}</span>
+          <div>
+            <span>{message.text}</span>
+            {message.explorerUrl && (
+              <a href={message.explorerUrl} target="_blank" rel="noreferrer" className="ml-2 inline-flex items-center gap-1 underline underline-offset-2">
+                View transaction <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+          </div>
         </div>
       )}
+
+      <section className="p-4 rounded-xl bg-flicc-card border border-flicc-border space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-200">Cards issued to this app</h2>
+            <p className="text-[11px] text-zinc-500">Loaded from the active chain. Newly issued devnet cards remain available after reload.</p>
+          </div>
+          <button onClick={issueNewCard} disabled={loading} className="px-3 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[11px] font-bold text-black disabled:opacity-40">
+            Issue new card
+          </button>
+        </div>
+        <div className="flex gap-2 overflow-x-auto">
+          {issuedCards.map((issued) => (
+            <button key={issued.serial} onClick={() => { setSerial(issued.serial); loadCard(issued.serial); }} className={`shrink-0 px-3 py-2 rounded-lg border text-left ${card?.serial === issued.serial ? "border-emerald-500/50 bg-emerald-500/10" : "border-zinc-800 bg-zinc-900"}`}>
+              <span className="block text-[11px] font-mono text-zinc-200">{issued.serial}</span>
+              <span className="block mt-1 text-[10px] text-zinc-500">{formatUsdc(issued.balance)} fUSDC · {issued.locked ? "locked" : "active"}</span>
+            </button>
+          ))}
+          {issuedCards.length === 0 && <p className="text-xs text-zinc-500">No cards issued yet. Issue one to get started.</p>}
+        </div>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="p-4 rounded-xl bg-flicc-card border border-flicc-border space-y-4">
@@ -209,16 +270,7 @@ export default function CardPage() {
             <input value={serial} onChange={(e) => setSerial(e.target.value.toLowerCase())} className="mt-1 w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-sm font-mono text-white focus:border-emerald-500 focus:outline-none" />
           </label>
 
-          <div className="grid grid-cols-2 gap-2">
-            <button onClick={connectWallet} className="p-3 rounded-lg border border-indigo-500/30 bg-indigo-500/10 text-indigo-300 text-xs font-bold flex items-center justify-center gap-2">
-              <Wallet className="w-4 h-4" /> {walletAddress ? "Wallet linked" : "Connect wallet"}
-            </button>
-            <button onClick={() => { setOwner(""); setWalletAddress(""); setMessage({ type: "success", text: "Custodial devnet funding address selected. The backend will create and fund the ATA on request." }); }} className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs font-bold">
-              Generate devnet address
-            </button>
-          </div>
-
-          {owner && <p className="text-[10px] font-mono text-zinc-500 break-all">Owner: {owner}</p>}
+          <p className="text-[11px] text-zinc-500">Cards are registered on-chain. Use the NFC serial for a physical card, or issue a new app card for the demo.</p>
 
           <label className="block">
             <span className="text-[11px] text-zinc-500">Daily limit (USDC)</span>
@@ -265,6 +317,11 @@ export default function CardPage() {
               <Droplets className="w-4 h-4" /> Get test fUSDC
             </button>
           </div>
+
+          <button onClick={writeCardToNfc} disabled={!card || loading} className="w-full py-2.5 rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-xs font-bold text-cyan-200 flex items-center justify-center gap-2 disabled:opacity-40">
+            <CreditCard className="w-4 h-4" /> Write card details to blank NFC
+          </button>
+          <p className="text-[10px] text-zinc-500">Writes this card's app serial to a writable NDEF tag. Use Android Chrome over HTTPS.</p>
 
           <div className="pt-3 border-t border-zinc-800">
             <div className="flex items-center justify-between text-[10px] text-zinc-500 uppercase">

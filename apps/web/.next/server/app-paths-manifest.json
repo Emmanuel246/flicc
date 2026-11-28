@@ -1,7 +1,7 @@
 {
-  "/card/page": "app/card/page.js",
   "/page": "app/page.js",
-  "/kiosk/page": "app/kiosk/page.js",
   "/merchant/page": "app/merchant/page.js",
+  "/card/page": "app/card/page.js",
+  "/kiosk/page": "app/kiosk/page.js",
   "/dashboard/page": "app/dashboard/page.js"
 }

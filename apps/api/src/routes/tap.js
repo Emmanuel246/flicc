@@ -169,6 +169,8 @@ router.post("/tap", rateLimiter({ maxRequests: 60, windowMs: 60000, keyPrefix: "
       reasonKey,
       messages,
       scoreBps: scoringResult.scoreBps,
+      modelScoreBps: scoringResult.modelScoreBps,
+      modelActive: scoringResult.modelActive,
       topSignals: scoringResult.topSignals,
       ruleFlags: scoringResult.ruleFlags,
       signature: payResult.signature,

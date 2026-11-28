@@ -29,6 +29,14 @@ export function fetchMerchants() {
   return request(`${API_BASE}/merchants`);
 }
 
+export function createMerchant(name) {
+  return request(`${API_BASE}/merchants`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name })
+  });
+}
+
 export function fetchMerchantSummary(id) {
   return request(`${API_BASE}/merchants/${encodeURIComponent(id)}/summary`);
 }
@@ -59,6 +67,10 @@ export function submitTap({ serial, merchantId, orderId, tapSource }) {
 
 export function fetchCard(serial) {
   return request(`${API_BASE}/cards/${encodeURIComponent(serial)}`);
+}
+
+export function fetchCards() {
+  return request(`${API_BASE}/cards`);
 }
 
 export function fetchCardFunding(serial) {

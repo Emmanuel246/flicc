@@ -68,7 +68,9 @@ class MockChainClient {
 
   async registerCard({ serial, owner = "DemoOwner", dailyLimit = 100000000 }) {
     if (this.cards.has(serial)) {
-      throw new Error(`Card ${serial} already registered`);
+      // Match the real client: registration is an ensure operation so a retry
+      // after a lost response does not make the card impossible to manage.
+      return { ...this.cards.get(serial) };
     }
     const card = {
       serial,

@@ -2,6 +2,7 @@ const express = require("express");
 const config = require("../config");
 const db = require("../db/mongo");
 const { getChainClient } = require("../chain");
+const { CreateMerchantRequestSchema } = require("@flicc/shared");
 
 const router = express.Router();
 
@@ -9,9 +10,75 @@ const router = express.Router();
 router.get("/merchants", async (req, res, next) => {
   try {
     const chainClient = getChainClient();
-    const merchants = await chainClient.listMerchants();
-    res.json(merchants);
+    const [merchants, metadata] = await Promise.all([
+      chainClient.listMerchants(),
+      db.getCollection("merchants").find({}).toArray()
+    ]);
+    const metadataById = new Map(metadata.map((merchant) => [merchant.id, merchant]));
+    res.json(merchants.map((merchant) => ({
+      ...merchant,
+      name: metadataById.get(merchant.id)?.name || merchant.id
+    })));
   } catch (err) {
+    next(err);
+  }
+});
+
+// POST /merchants — create a merchant with a chain-ready fUSDC receiving account.
+router.post("/merchants", async (req, res, next) => {
+  try {
+    const { name } = CreateMerchantRequestSchema.parse(req.body);
+    const id = name
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 32)
+      .replace(/-+$/g, "");
+
+    if (id.length < 3) {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_MERCHANT_NAME",
+          message: "Merchant name must produce an ID of at least 3 letters or numbers."
+        }
+      });
+    }
+
+    const chainClient = getChainClient();
+    if (await chainClient.getMerchant(id)) {
+      return res.status(409).json({
+        error: {
+          code: "MERCHANT_ALREADY_EXISTS",
+          message: `A merchant with ID ${id} already exists. Choose a different name.`
+        }
+      });
+    }
+
+    const merchant = await chainClient.registerMerchant({ id });
+    const createdAt = new Date().toISOString();
+    await db.getCollection("merchants").updateOne(
+      { id },
+      { $set: { id, name, tokenAccount: merchant.tokenAccount, active: merchant.active, settledTotal: merchant.settledTotal, createdAt } },
+      { upsert: true }
+    );
+
+    res.status(201).json({
+      ...merchant,
+      id,
+      name,
+      mode: config.CHAIN_MODE,
+      explorerUrl: config.CHAIN_MODE === "real" && merchant.signature
+        ? `https://explorer.solana.com/tx/${merchant.signature}?cluster=devnet`
+        : null
+    });
+  } catch (err) {
+    if (err.name === "ZodError") {
+      err.status = 400;
+      err.code = "VALIDATION_ERROR";
+      err.details = err.errors;
+    }
     next(err);
   }
 });
