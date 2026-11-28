@@ -400,6 +400,66 @@ class RealChainClient {
     return { signature, confirmed: true, newBalance: updated ? updated.balance : null };
   }
 
+  async getFundingTokenBalance(serial) {
+    this.ensureInitialized();
+    const owner = this.deriveFundingKeypair(serial);
+    const funding = await this.ensureOwnerFunding(owner.publicKey.toBase58(), 0);
+    const balance = await this.connection.getTokenAccountBalance(
+      new PublicKey(funding.tokenAccount),
+      "confirmed"
+    );
+    return Number(BigInt(balance.value.amount));
+  }
+
+  async getFundingTransactions(serial, untilSignature) {
+    this.ensureInitialized();
+    const owner = this.deriveFundingKeypair(serial).publicKey;
+    const options = untilSignature ? { limit: 1000, until: untilSignature } : { limit: 100 };
+    const signatures = await this.connection.getSignaturesForAddress(owner, options, "confirmed");
+    const transactions = [];
+
+    // RPC returns newest first; process oldest first so the persistent cursor is safe to advance.
+    for (const item of signatures.reverse()) {
+      const transaction = await this.connection.getParsedTransaction(item.signature, {
+        commitment: "confirmed",
+        maxSupportedTransactionVersion: 0
+      });
+      if (!transaction?.meta) throw new Error(`Transaction ${item.signature} is not available from RPC yet.`);
+
+      let lamports = 0;
+      if (!transaction.meta.err) {
+        const accountIndex = transaction.transaction.message.accountKeys.findIndex((key) => {
+          const address = typeof key.pubkey === "string" ? key.pubkey : key.pubkey.toBase58();
+          return address === owner.toBase58();
+        });
+        if (accountIndex >= 0) {
+          lamports = Math.max(0,
+            transaction.meta.postBalances[accountIndex] - transaction.meta.preBalances[accountIndex]
+          );
+        }
+      }
+
+      transactions.push({ signature: item.signature, lamports });
+    }
+
+    return transactions;
+  }
+
+  async mintFundingToken(serial, amount) {
+    this.ensureInitialized();
+    const owner = this.deriveFundingKeypair(serial);
+    const funding = await this.ensureOwnerFunding(owner.publicKey.toBase58(), 0);
+    const signature = await mintTo(
+      this.connection,
+      this.issuerKeypair,
+      this.mint,
+      new PublicKey(funding.tokenAccount),
+      this.issuerKeypair,
+      BigInt(amount)
+    );
+    return { signature, tokenAccount: funding.tokenAccount };
+  }
+
   async pay({ serial, merchantId, orderId, amount, riskScoreBps }) {
     this.ensureInitialized();
     const startTime = Date.now();

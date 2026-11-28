@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <rect width="192" height="192" rx="36" fill="#09090b" />
+  <circle cx="96" cy="96" r="72" fill="#10b981" fill-opacity="0.15" />
+  <path d="M60 76 C 80 56, 112 56, 132 76" stroke="#10b981" stroke-width="8" stroke-linecap="round" fill="none" />
+  <path d="M72 94 C 86 80, 106 80, 120 94" stroke="#10b981" stroke-width="8" stroke-linecap="round" fill="none" />
+  <circle cx="96" cy="116" r="8" fill="#10b981" />
+  <text x="96" y="156" font-family="system-ui, sans-serif" font-weight="bold" font-size="20" fill="#ffffff" text-anchor="middle" letter-spacing="1">FLICC</text>
+</svg>

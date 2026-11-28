@@ -143,9 +143,12 @@ Registers a card with an NFC serial. If `owner` is omitted, generates a custodia
 {
   "serial": "04a1b2c3d4e5f6",
   "owner": "7Yw... (optional)",
-  "dailyLimit": 100000000
+  "dailyLimit": 100000000,
+  "name": "Travel"
 }
 ```
+
+Card names are optional and can be changed later with `PATCH /api/cards/:serial/name` and `{ "name": "Travel" }`. Names are limited to 32 characters and appear on the card carousel.
 
 ### `GET /api/cards/:serial`
 Returns card status, balance, daily limits, and recent transaction history.
@@ -158,7 +161,13 @@ Returns card status, balance, daily limits, and recent transaction history.
 Locks (`locked: true`) or unlocks (`locked: false`) a card.
 
 ### `GET /api/cards/:serial/funding`
-Returns derived funding keypair address, associated token account, and mint.
+Returns the derived custodial wallet address, associated fUSDC token account, and mint. In real Devnet mode it also returns the latest SOL/USD spot quote used for the demo fUSDC credit calculation.
+
+### `GET /api/funding/rate?currency=NGN`
+Returns the latest cached daily FX quote for USD, NGN, EUR, or GBP. Rates are fetched and cached server-side from ExchangeRate-API.
+
+### `POST /api/admin/gateway/simulate`
+Simulates a fiat checkout and credits the USD-equivalent test fUSDC to a generated custodial card. Requires the server-side demo admin proxy. No fiat payment is collected.
 
 ---
 

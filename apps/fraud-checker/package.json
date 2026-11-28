@@ -11,7 +11,7 @@
     "train": "python scripts/train_model.py"
   },
   "dependencies": {
-    "@flicc/shared": "0.1.0"
+    "@flicc/shared": "workspace:*"
   },
   "devDependencies": {
     "chai": "^4.3.0",

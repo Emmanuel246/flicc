@@ -11,6 +11,7 @@ const merchantsRoutes = require("./routes/merchants");
 const networkRoutes = require("./routes/network");
 const simRoutes = require("./routes/sim");
 const demoRoutes = require("./routes/demo");
+const gatewayRoutes = require("./routes/gateway");
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use("/api", merchantsRoutes);
 app.use("/api", networkRoutes);
 app.use("/api", simRoutes);
 app.use("/api", demoRoutes);
+app.use("/api", gatewayRoutes);
 
 // Centralized error handler
 app.use(errorHandler);

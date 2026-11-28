@@ -1,0 +1,38 @@
+services:
+  - type: web
+    name: flicc-api
+    runtime: node
+    healthCheckPath: /api/health
+    buildCommand: corepack pnpm install --frozen-lockfile
+    startCommand: corepack pnpm --filter @flicc/api start
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.1
+      - key: NODE_ENV
+        value: production
+      - key: CHAIN_MODE
+        value: real
+      - key: SOLANA_CLUSTER
+        value: devnet
+      - key: DEMO_MODE
+        value: "false"
+      - key: MONGODB_DB_NAME
+        value: flicc
+      - key: MONGODB_URI
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: RPC_URL
+        sync: false
+      - key: RPC_URL_FALLBACK
+        sync: false
+      - key: PROGRAM_ID
+        sync: false
+      - key: MINT_ADDRESS
+        sync: false
+      - key: ISSUER_KEYPAIR
+        sync: false
+      - key: FUNDING_MASTER_SEED
+        sync: false
+      - key: DEMO_ADMIN_TOKEN
+        generateValue: true

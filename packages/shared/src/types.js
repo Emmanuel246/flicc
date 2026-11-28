@@ -70,7 +70,12 @@ const CreateMerchantRequestSchema = z.object({
 const RegisterCardRequestSchema = z.object({
   serial: SerialSchema,
   owner: z.string().optional(),
-  dailyLimit: AmountSchema
+  dailyLimit: AmountSchema,
+  name: z.string().trim().min(1).max(32).optional()
+});
+
+const CardNameRequestSchema = z.object({
+  name: z.string().trim().min(1).max(32)
 });
 
 const DepositRequestSchema = z.object({
@@ -89,6 +94,13 @@ const SimAttackRequestSchema = z.object({
 const FaucetRequestSchema = z.object({
   address: z.string(),
   amount: AmountSchema.optional()
+});
+
+const GatewaySimulateRequestSchema = z.object({
+  paymentId: z.string().uuid(),
+  serial: SerialSchema,
+  currency: z.enum(["USD", "NGN", "EUR", "GBP"]),
+  amountMinor: z.number().int().min(1).max(1000000000)
 });
 
 const SubmitTxRequestSchema = z.object({
@@ -151,10 +163,12 @@ module.exports = {
   OrderRequestSchema,
   CreateMerchantRequestSchema,
   RegisterCardRequestSchema,
+  CardNameRequestSchema,
   DepositRequestSchema,
   CardStatusRequestSchema,
   SimAttackRequestSchema,
   FaucetRequestSchema,
+  GatewaySimulateRequestSchema,
   SubmitTxRequestSchema,
   AttemptCreatedPayloadSchema,
   AttemptScoredPayloadSchema,

@@ -109,7 +109,13 @@ The API:
 
 The on-chain serial is exactly seven bytes, displayed as 14 hexadecimal characters.
 
-### 4.4 Get test fUSDC
+### 4.4 Write to a physical NFC tag or use the kiosk demo
+
+Open any registered card and choose **Write to NFC tag**. On a supported Android phone in Chrome over HTTPS, Web NFC writes the card serial and optional name as NDEF records to a blank or rewritable tag. The kiosk reads Flicc NDEF records as well as compatible seven-byte NFC UIDs, so the written tag can select the card for a payment.
+
+**Emulate at kiosk** opens the software simulation with that card preselected. It records a simulated tap and does not make the phone transmit NFC. Web NFC reads and writes NDEF tags; it does not implement card emulation. Actual phone-as-card behavior requires a native NFC host-card-emulation implementation and terminal protocol support.
+
+### 4.5 Get test fUSDC
 
 The frontend calls:
 
@@ -126,7 +132,13 @@ In real mode, the API:
 
 The result should be verified on Solana Explorer in the devnet cluster.
 
-### 4.5 Deposit fUSDC
+### 4.6 Fund with Devnet SOL
+
+Generated custodial funding addresses also accept native Devnet SOL. With `SOLANA_CLUSTER=devnet`, the API scans confirmed transactions for each generated card owner every 10 seconds. Positive SOL balance deltas are recorded by transaction signature. The issuer fetches a current Coinbase SOL/USD spot quote, computes the USD equivalent at 1 fUSDC per USD, and mints that test fUSDC amount to the owner's associated token account. The quote and computed amount are stored with each deposit for recovery and audit. Devnet SOL itself has no market or redemption value and remains in the custodial wallet; this is a demo credit calculation, not a market swap. If no recent quote can be fetched, conversion waits until pricing recovers. The conversion worker is disabled when `SOLANA_CLUSTER` is not `devnet`.
+
+After minting, the existing fUSDC sweeper deposits the token into the card PDA and broadcasts `card.funded`, so the card balance refreshes automatically. Direct fUSDC transfers to the associated token account are also swept. The SOL conversion is only active in real-chain mode; mock mode does not monitor external wallet transfers.
+
+### 4.7 Deposit fUSDC
 
 The frontend calls:
 
@@ -143,6 +155,10 @@ In real generated-custodial mode, this is two separate confirmed transactions:
 5. The API returns the confirmed transaction signature, Explorer URL, and updated balance.
 
 The backend's legacy linked-wallet prepare/submit endpoints remain placeholders; the card UI does not offer that path.
+
+### 4.8 Simulated payment gateway
+
+The Card page offers a simulated checkout in NGN, USD, EUR, or GBP. It uses the latest USD-base rates from ExchangeRate-API's keyless endpoint, cached by the API for 24 hours. The user confirms a fiat amount; the backend recomputes the USD-equivalent fUSDC amount and mints the test token to the generated card's funding account before depositing it into the card. A payment ID prevents the same simulated checkout from being applied twice. This is a demo flow: it does not charge fiat or integrate a payment processor. The provider updates rates daily, so this is a latest daily reference quote, not a real-time market rate.
 
 ## 5. Merchant Setup Flow
 

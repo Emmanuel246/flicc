@@ -8,16 +8,18 @@ const router = express.Router();
 
 router.get("/health", async (req, res) => {
   const chainClient = getChainClient();
+  const mongoOk = await db.isMongoOk();
   let rpcOk = true;
 
   if (config.CHAIN_MODE === "real" && chainClient.isRpcHealthy) {
     rpcOk = await chainClient.isRpcHealthy();
   }
 
-  res.json({
-    status: "ok",
+  const ready = config.NODE_ENV !== "production" || (mongoOk && rpcOk);
+  res.status(ready ? 200 : 503).json({
+    status: ready ? "ok" : "not_ready",
     chainMode: config.CHAIN_MODE,
-    "mongo ok": db.isMongoOk(),
+    "mongo ok": mongoOk,
     "rpc ok": rpcOk,
     fraudModelLoaded: fraudChecker.modelEvaluator.isLoaded(),
     fraudScoringMode: fraudChecker.modelEvaluator.isLoaded() ? "rules+model" : "rules-only"

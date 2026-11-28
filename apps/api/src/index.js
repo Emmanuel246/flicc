@@ -4,12 +4,14 @@ const config = require("./config");
 const db = require("./db/mongo");
 const eventFeed = require("./feed/ws-feed");
 const { getChainClient } = require("./chain");
+const fundingSweeper = require("./services/funding-sweeper");
 const fs = require("fs");
 const path = require("path");
 
 async function startServer() {
   // Connect to DB
   await db.connect();
+  fundingSweeper.start();
 
   // Initialize demo data
   const demoCardsPath = path.resolve(__dirname, "../../../packages/shared/fixtures/demo-cards.json");
@@ -33,7 +35,7 @@ async function startServer() {
   // Attach WebSocket feed on /feed
   eventFeed.attach(server);
 
-  server.listen(config.PORT, () => {
+  server.listen(config.PORT, "0.0.0.0", () => {
     console.log(`===============================================`);
     console.log(`  Flicc API server running on port ${config.PORT}`);
     console.log(`  Chain Mode: ${config.CHAIN_MODE}`);

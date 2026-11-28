@@ -7,9 +7,11 @@ class Database {
     this.db = null;
     this.isConnected = false;
 
-    // In-memory fallbacks when MongoDB Atlas is unreachable or during local tests
+    // In-memory fallback is reserved for local development and tests.
     this.memory = {
       cards: new Map(),
+      solDeposits: new Map(),
+      gatewayPayments: new Map(),
       merchants: new Map(),
       orders: new Map(),
       attempts: []
@@ -18,19 +20,24 @@ class Database {
 
   async connect() {
     if (!config.MONGODB_URI) {
+      if (config.NODE_ENV === "production") {
+        throw new Error("MONGODB_URI is required in production; refusing to use an in-memory database.");
+      }
       console.warn("MONGODB_URI not specified, operating in memory-backed database mode");
       return;
     }
 
     try {
       this.client = new MongoClient(config.MONGODB_URI, {
-        serverSelectionTimeoutMS: 2000,
-        connectTimeoutMS: 2000
+        serverSelectionTimeoutMS: 10000,
+        connectTimeoutMS: 10000,
+        maxPoolSize: 10,
+        retryReads: true,
+        retryWrites: true
       });
       await this.client.connect();
-      this.db = this.client.db();
-      this.isConnected = true;
-      console.log("Connected to MongoDB successfully");
+      this.db = this.client.db(config.MONGODB_DB_NAME);
+      await this.db.command({ ping: 1 });
 
       // Ensure required indexes per A9
       await this.db.collection("cards").createIndex({ serial: 1 }, { unique: true });
@@ -38,9 +45,20 @@ class Database {
       await this.db.collection("orders").createIndex({ orderId: 1 }, { unique: true });
       await this.db.collection("attempts").createIndex({ serial: 1, createdAt: 1 });
       await this.db.collection("attempts").createIndex({ merchantId: 1, createdAt: 1 });
+      await this.db.collection("solDeposits").createIndex({ signature: 1, serial: 1 }, { unique: true });
+      await this.db.collection("gatewayPayments").createIndex({ paymentId: 1 }, { unique: true });
+      this.isConnected = true;
+      console.log(`Connected to MongoDB database "${config.MONGODB_DB_NAME}" successfully`);
     } catch (err) {
-      console.warn("MongoDB connection could not be established; continuing with memory database fallback:", err.message);
       this.isConnected = false;
+      if (this.client) await this.client.close().catch(() => {});
+      this.client = null;
+      this.db = null;
+      if (config.NODE_ENV === "production") {
+        const reason = err.codeName || err.name || "connection error";
+        throw new Error(`MongoDB connection failed (${reason}). Check the database user credentials, encoded URI password, and Atlas network access list.`);
+      }
+      console.warn("MongoDB connection could not be established; continuing with memory database fallback:", err.codeName || err.message);
     }
   }
 
@@ -49,12 +67,26 @@ class Database {
       return this.db.collection(name);
     }
 
+    if (config.NODE_ENV === "production") {
+      const error = new Error("MongoDB is unavailable; refusing to read or write in-memory data.");
+      error.status = 503;
+      error.code = "DATABASE_UNAVAILABLE";
+      throw error;
+    }
+
     // Memory collection adapter
     const memory = this.memory;
     return {
       async findOne(query) {
         if (name === "cards") {
           return query.serial ? (memory.cards.get(query.serial) || null) : null;
+        }
+        if (name === "solDeposits") {
+          const key = query.signature && query.serial ? `${query.serial}:${query.signature}` : null;
+          return key ? (memory.solDeposits.get(key) || null) : null;
+        }
+        if (name === "gatewayPayments") {
+          return query.paymentId ? (memory.gatewayPayments.get(query.paymentId) || null) : null;
         }
         if (name === "merchants") {
           return query.id ? (memory.merchants.get(query.id) || null) : null;
@@ -70,6 +102,21 @@ class Database {
       async insertOne(doc) {
         if (name === "cards") {
           memory.cards.set(doc.serial, { ...doc });
+        } else if (name === "solDeposits") {
+          const key = `${doc.serial}:${doc.signature}`;
+          if (memory.solDeposits.has(key)) {
+            const error = new Error("Duplicate Solana deposit signature");
+            error.code = 11000;
+            throw error;
+          }
+          memory.solDeposits.set(key, { ...doc });
+        } else if (name === "gatewayPayments") {
+          if (memory.gatewayPayments.has(doc.paymentId)) {
+            const error = new Error("Duplicate gateway payment ID");
+            error.code = 11000;
+            throw error;
+          }
+          memory.gatewayPayments.set(doc.paymentId, { ...doc });
         } else if (name === "merchants") {
           memory.merchants.set(doc.id, { ...doc });
         } else if (name === "orders") {
@@ -77,7 +124,7 @@ class Database {
         } else if (name === "attempts") {
           memory.attempts.push({ ...doc });
         }
-        return { acknowledged: true, insertedId: doc._id || doc.orderId || doc.serial || doc.id };
+        return { acknowledged: true, insertedId: doc._id || doc.orderId || doc.serial || doc.signature || doc.paymentId || doc.id };
       },
       async updateOne(filter, update, options = {}) {
         let existing = await this.findOne(filter);
@@ -89,6 +136,12 @@ class Database {
             Object.assign(existing, update.$set);
           }
           if (name === "cards" && existing.serial) memory.cards.set(existing.serial, existing);
+          if (name === "solDeposits" && existing.signature && existing.serial) {
+            memory.solDeposits.set(`${existing.serial}:${existing.signature}`, existing);
+          }
+          if (name === "gatewayPayments" && existing.paymentId) {
+            memory.gatewayPayments.set(existing.paymentId, existing);
+          }
           if (name === "merchants" && existing.id) memory.merchants.set(existing.id, existing);
           if (name === "orders" && existing.orderId) memory.orders.set(existing.orderId, existing);
           return { acknowledged: true, modifiedCount: 1, matchedCount: 1 };
@@ -97,6 +150,8 @@ class Database {
       },
       async deleteMany(filter = {}) {
         if (name === "cards") memory.cards.clear();
+        if (name === "solDeposits") memory.solDeposits.clear();
+        if (name === "gatewayPayments") memory.gatewayPayments.clear();
         if (name === "merchants") memory.merchants.clear();
         if (name === "orders") memory.orders.clear();
         if (name === "attempts") memory.attempts = [];
@@ -105,6 +160,8 @@ class Database {
       find(filter = {}) {
         let items = [];
         if (name === "cards") items = Array.from(memory.cards.values());
+        if (name === "solDeposits") items = Array.from(memory.solDeposits.values());
+        if (name === "gatewayPayments") items = Array.from(memory.gatewayPayments.values());
         if (name === "merchants") items = Array.from(memory.merchants.values());
         if (name === "orders") items = Array.from(memory.orders.values());
         if (name === "attempts") items = [...memory.attempts];
@@ -145,8 +202,16 @@ class Database {
     };
   }
 
-  isMongoOk() {
-    return this.isConnected;
+  async isMongoOk() {
+    if (!this.client || !this.db) return false;
+    try {
+      await this.db.command({ ping: 1 });
+      this.isConnected = true;
+      return true;
+    } catch {
+      this.isConnected = false;
+      return false;
+    }
   }
 }
 

@@ -1,1 +1,14 @@
-{}
+{
+  "..\\..\\node_modules\\.pnpm\\next@15.5.29_@babel+core@7.29.13_@types+node@22.20.5_react-dom@19.3.1_react@19.3.1__react@19.3.1\\node_modules\\next\\dist\\client\\dev\\hot-reloader\\app\\use-websocket.js -> @vercel/turbopack-ecmascript-runtime/browser/dev/hmr-client/hmr-client.ts": {
+    "id": "..\\..\\node_modules\\.pnpm\\next@15.5.29_@babel+core@7.29.13_@types+node@22.20.5_react-dom@19.3.1_react@19.3.1__react@19.3.1\\node_modules\\next\\dist\\client\\dev\\hot-reloader\\app\\use-websocket.js -> @vercel/turbopack-ecmascript-runtime/browser/dev/hmr-client/hmr-client.ts",
+    "files": [
+      "static/chunks/_app-pages-browser_node_modules_pnpm_next_15_5_29__babel_core_7_29_13__types_node_22_20_5_rea-f31824.js"
+    ]
+  },
+  "components\\wallet.jsx -> @solana/wallet-adapter-react-ui": {
+    "id": "components\\wallet.jsx -> @solana/wallet-adapter-react-ui",
+    "files": [
+      "static/chunks/_app-pages-browser_node_modules_pnpm_solana_wallet-adapter-react-ui_0_9_40__solana_web3_js_1_-c673eb.js"
+    ]
+  }
+}

@@ -7,7 +7,7 @@ This guide starts Flicc locally in mock mode, verifies the backend and fraud eng
 - Windows 10/11 or WSL2
 - Node.js 20+ (Node 24 recommended)
 - Corepack enabled
-- MongoDB optional with automatic in-memory fallback.
+- MongoDB is optional only for local mock development; production requires a reachable MongoDB database.
 - For real devnet mode:
   - Solana CLI 1.18+ or 2.x
   - Anchor 0.30.x
@@ -69,6 +69,7 @@ The API uses:
 
 ```env
 MONGODB_URI=mongodb://127.0.0.1:27017/flicc_dev
+MONGODB_DB_NAME=flicc
 ```
 
 Stop it with `npm run db:stop`. MongoDB data persists in the `flicc-mongo-data` Docker volume.
@@ -121,6 +122,8 @@ The API is available at:
 - WebSocket: `ws://localhost:4000/feed`
 
 With no reachable MongoDB, the terminal reports memory-database fallback and the application remains runnable.
+
+In production, the API refuses to start without MongoDB and `/api/health` returns `503` when MongoDB or the configured real-chain RPC is unavailable.
 
 ## 6. Start the frontend PWA
 
@@ -208,12 +211,15 @@ Set:
 
 ```env
 CHAIN_MODE=real
+SOLANA_CLUSTER=devnet
 RPC_URL=https://api.devnet.solana.com
 RPC_URL_FALLBACK=<working devnet RPC URL>
 ISSUER_KEYPAIR=[64 secret-key bytes]
 PROGRAM_ID=<deployed program id>
 MINT_ADDRESS=<deployed mint address>
 ```
+
+Generated custodial cards accept Devnet SOL at their funding wallet address. The backend reads Coinbase's current SOL/USD spot price and mints the equivalent amount of test fUSDC, then sweeps it into the card. The quote is cached briefly and recorded with each conversion. Devnet SOL itself has no market or redemption value; this is a demo credit calculation, not a market swap.
 
 Restart the backend. A real tap should return:
 
@@ -262,3 +268,20 @@ API, WebSocket, and mutating requests bypass the PWA cache. Offline live payment
 - [ ] PWA manifest and service worker register
 - [ ] Real mode uses the deployed program ID and real mint
 - [ ] Every real receipt has a working devnet Explorer link
+
+## 11. Deploy the backend to Render
+
+The repository root contains a `render.yaml` Blueprint for the API service. Connect the GitHub repository in Render and create a Blueprint from that file. It installs the pnpm workspace from the repository root, starts `@flicc/api`, and uses `/api/health` as the service health check. The Blueprint is configured for **Devnet** and disables demo-only endpoints by default.
+
+Before the first deploy:
+
+1. In MongoDB Atlas, create a **database access user** and copy the Node.js driver connection string. Set it as Render's `MONGODB_URI`; do not use your Atlas website login. The password must be percent-encoded in the URI if it contains reserved characters. The service explicitly selects the `flicc` database with `MONGODB_DB_NAME`.
+2. In Atlas Network Access, allow the outbound IP ranges shown for this Render service. Avoid opening access to `0.0.0.0/0`. Render lists service egress ranges under **Connect → Outbound**.
+3. Set `CORS_ORIGIN` to the exact deployed frontend origin, without a trailing slash.
+4. Set `RPC_URL` and `RPC_URL_FALLBACK` to working Solana Devnet RPC endpoints, and provide the deployed Devnet `PROGRAM_ID`, six-decimal test `MINT_ADDRESS`, and issuer's 64-byte JSON-array `ISSUER_KEYPAIR`.
+5. Generate a fresh 32-byte hex seed with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` and set it as `FUNDING_MASTER_SEED`. Keep it secret and preserve it: changing it changes every derived custodial funding address.
+6. Render generates `DEMO_ADMIN_TOKEN` from the Blueprint. If you deploy the web frontend separately, configure its server-only token consistently if you enable demo admin routes. Keep `DEMO_MODE=false` for a public deployment unless you intentionally want the demo faucet, simulated gateway, attack, and reset functions.
+
+The current local Atlas URI returned `Authentication failed`. Replace its credentials with the Atlas database user's current password, correctly URI-encode reserved password characters, and verify the Atlas IP access list before deploying. The API now fails startup instead of silently switching to memory storage when production MongoDB connection, authentication, or index setup fails.
+
+The Blueprint deploys the API only. For a separately hosted frontend, set `NEXT_PUBLIC_API_URL` to `https://<render-service>.onrender.com/api`, `NEXT_PUBLIC_WS_URL` to `wss://<render-service>.onrender.com/feed`, and the web server's `API_URL` to the same HTTPS API base. This is a Devnet demo deployment, not a production real-money card service.

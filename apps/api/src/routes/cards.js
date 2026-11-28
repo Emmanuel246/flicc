@@ -2,9 +2,11 @@ const express = require("express");
 const db = require("../db/mongo");
 const { getChainClient } = require("../chain");
 const fundingService = require("../services/funding");
-const eventFeed = require("../feed/ws-feed");
+const fundingSweeper = require("../services/funding-sweeper");
+const { getSolUsdQuote } = require("../services/sol-price");
 const {
   RegisterCardRequestSchema,
+  CardNameRequestSchema,
   DepositRequestSchema,
   CardStatusRequestSchema
 } = require("@flicc/shared");
@@ -34,6 +36,7 @@ router.get("/cards", async (req, res, next) => {
         dailyLimit: card.dailyLimit,
         spentToday: card.spentToday,
         fundingMode: cardMetadata?.fundingMode || "generated",
+        name: cardMetadata?.name || null,
         createdAt: cardMetadata?.createdAt || null
       };
     }));
@@ -46,7 +49,7 @@ router.get("/cards", async (req, res, next) => {
 router.post("/cards", async (req, res, next) => {
   try {
     const validated = RegisterCardRequestSchema.parse(req.body);
-    const { serial, owner, dailyLimit } = validated;
+    const { serial, owner, dailyLimit, name } = validated;
 
     if (owner) {
       const error = new Error("Linked-wallet cards are not supported by the current transaction signer flow. Omit owner to use the custodial demo signer.");
@@ -79,6 +82,7 @@ router.post("/cards", async (req, res, next) => {
           owner: effectiveOwner,
           dailyLimit,
           fundingMode,
+          ...(name ? { name } : {}),
           createdAt: new Date().toISOString()
         }
       },
@@ -88,6 +92,7 @@ router.post("/cards", async (req, res, next) => {
     res.status(201).json({
       ...card,
       fundingMode,
+      name: name || null,
       mode: config.CHAIN_MODE,
       explorerUrl: config.CHAIN_MODE === "real" && card.signature
         ? `https://explorer.solana.com/tx/${card.signature}?cluster=devnet`
@@ -136,10 +141,46 @@ router.get("/cards/:serial", async (req, res, next) => {
       balance: card.balance,
       dailyLimit: card.dailyLimit,
       spentToday: card.spentToday,
-      fundingMode: cardDoc ? cardDoc.fundingMode : "generated",
+      fundingMode: cardDoc?.fundingMode || "generated",
+      name: cardDoc?.name || null,
       recentAttempts
     });
   } catch (err) {
+    next(err);
+  }
+});
+
+// PATCH /cards/:serial/name
+router.patch("/cards/:serial/name", async (req, res, next) => {
+  try {
+    const { serial } = req.params;
+    const { name } = CardNameRequestSchema.parse(req.body);
+    const chainClient = getChainClient();
+    const card = await chainClient.getCard(serial);
+    if (!card) {
+      return res.status(404).json({ error: { code: "CARD_NOT_FOUND", message: `Card ${serial} not found` } });
+    }
+    const cards = db.getCollection("cards");
+    const existing = await cards.findOne({ serial });
+    await cards.updateOne(
+      { serial },
+      { $set: {
+        serial,
+        name,
+        owner: existing?.owner || card.owner,
+        dailyLimit: existing?.dailyLimit || card.dailyLimit,
+        fundingMode: existing?.fundingMode || "generated",
+        createdAt: existing?.createdAt || new Date().toISOString()
+      } },
+      { upsert: true }
+    );
+    return res.json({ serial, name });
+  } catch (err) {
+    if (err.name === "ZodError") {
+      err.status = 400;
+      err.code = "VALIDATION_ERROR";
+      err.details = err.issues;
+    }
     next(err);
   }
 });
@@ -166,15 +207,7 @@ router.post("/cards/:serial/deposit", async (req, res, next) => {
     }
 
     // Generated funding wallet sweeps server-side (custodial DEMO)
-    const depResult = await chainClient.deposit({ serial, amount });
-
-    // Emit card.funded event
-    eventFeed.emitCardFunded({
-      serial,
-      amount,
-      signature: depResult.signature,
-      fundingMode
-    });
+    const depResult = await fundingSweeper.deposit(serial, amount);
 
     const explorerUrl =
       config.CHAIN_MODE === "real" && depResult.signature
@@ -233,10 +266,28 @@ router.post("/cards/:serial/status", async (req, res, next) => {
 });
 
 // GET /cards/:serial/funding
-router.get("/cards/:serial/funding", (req, res) => {
-  const { serial } = req.params;
-  const details = fundingService.getFundingDetails(serial);
-  res.json(details);
+router.get("/cards/:serial/funding", async (req, res, next) => {
+  try {
+    const { serial } = req.params;
+    const details = fundingService.getFundingDetails(serial);
+    let solUsdQuote = null;
+    if (config.CHAIN_MODE === "real" && config.SOLANA_CLUSTER === "devnet") {
+      try {
+        const quote = await getSolUsdQuote();
+        solUsdQuote = {
+          priceUsd: quote.priceUsd,
+          fetchedAt: quote.fetchedAt,
+          stale: quote.stale,
+          provider: quote.provider
+        };
+      } catch {
+        // Keep the custodial address available when the market-price service is down.
+      }
+    }
+    res.json({ ...details, solUsdQuote });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // POST /cards/:serial/submit
