@@ -38,29 +38,3 @@
 | **Backend** | Latency Benchmark & Topup Scripts | **IMPLEMENTED** | `scripts/testing/latency.js` (30 taps, p50/p95/mean), `scripts/demo/topup.js` |
 | **Backend** | Master 10-Scenario Test Suite | **VERIFIED** | `apps/api/tests/api.test.js` passes all 10 master scenarios 100% |
 | **Backend** | API Documentation | **IMPLEMENTED** | Comprehensive REST & WS docs in `docs/API.md` |
-| **Frontend** | Next.js shell, Tailwind, navigation | **IMPLEMENTED** | Mobile-first shell and all four primary routes |
-| **Frontend** | Kiosk, NFC fallback, simulated taps | **IMPLEMENTED** | Mock and real `/tap` flow with normalized NFC serial handling |
-| **Frontend** | Merchant live metrics | **IMPLEMENTED** | Summary, transactions, and WebSocket refresh |
-| **Frontend** | Dashboard live feed and attacks | **IMPLEMENTED** | Feed, meter, risk scatter, reset, and controlled attack actions |
-| **Frontend** | Cardholder UI | **IMPLEMENTED** | Register/load card, deposit, lock/unlock, faucet, and wallet-link UI |
-| **Frontend** | PWA manifest and service worker | **IMPLEMENTED** | Install shell and network-first route caching |
-
-## Remaining Implementation and Verification
-
-| Priority | Area | Remaining task | Current evidence / constraint |
-|---|---|---|---|
-| Critical | Chain deployment | Deploy the program and replace placeholder deployment/mint addresses | Program ID and mint in shared config are still placeholders |
-| Critical | Real payments | Register real merchants/cards, initialize vault, mint fUSDC, and run real `pay` | `RealChainClient` exists, but real devnet accounts and end-to-end evidence are not yet recorded |
-| Critical | Real decline behavior | Confirm decline behavior sends no token movement | Mock scenarios pass; real devnet passing tests per reason code are still required |
-| High | Wallet deposits | Replace the placeholder prepared transaction with a real Solana unsigned transaction | Backend currently base64-encodes JSON and frontend uses `signMessage`, not `signTransaction` |
-| High | Wallet integration | Add the real Solana Wallet Adapter UI and provider transaction signing | Current UI detects `window.solana` directly |
-| High | Funding address QR | Add a scannable QR code for generated custodial addresses | Address copy and faucet are implemented; QR rendering is missing |
-| High | PWA assets | Produce PNG/SVG evidence at 192 px and 512 px and verify installable Chromium behavior | SVG manifest icons exist; install screenshots and Lighthouse PWA evidence are not recorded |
-| High | Web NFC | Perform physical Android Chrome NFC test over HTTPS | Normalization and fallback logic exist; physical-device evidence is missing |
-| High | Latency | Run and record 30 real tap confirmations | Benchmark script exists; real median/p50/p95 results are not recorded |
-| Medium | Merchant WebSocket | Remove stale closure risk and verify refresh against the selected merchant | Current implementation refreshes on settled events |
-| Medium | Pidgin review | Obtain native-speaker sign-off for Pidgin strings | UI still shows the required `Pidgin (draft)` badge |
-| Medium | Evidence | Capture mobile screenshots and demo video/storyboard | Frontend build is complete; submission evidence is pending |
-| Medium | Reset state | Verify memory/Mongo reset parity for cards, orders, merchants, and history | Reset route exists; database-specific rehearsal evidence is pending |
-
-A complete run guide is documented in `docs/RUNNING.md`.
