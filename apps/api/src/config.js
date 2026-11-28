@@ -24,8 +24,8 @@ const ConfigSchema = z.object({
     (val) => (val === undefined ? true : val === "true" || val === true),
     z.boolean().default(true)
   ),
-  DEMO_ADMIN_TOKEN: z.string().default("demo_admin_secret_token_12345"),
-  FUNDING_MASTER_SEED: z.string().default("5e3dfc7ccd6f9504f6554d1d5a12117951d2aa73dc464f26fce903bbf58fc4f5"),
+  DEMO_ADMIN_TOKEN: z.string().default("hwpLtMvMI9/7SJ3m/1Fn92JrXXbivnUwxtm3COAuWUhWapnNnxVW0iLUCs7iyqBp"),
+  FUNDING_MASTER_SEED: z.string().default("4318dc991c6a139f160d695d32079f74e5753e8281fe6718d64a5e0e0456a545"),
   FAUCET_MAX_AMOUNT: z.coerce.number().int().default(1000000000),
   FEE_PAYER_MODE: z.enum(["issuer", "owner"]).default("issuer"),
   RISK_MODEL_PATH: z.string().optional(),
